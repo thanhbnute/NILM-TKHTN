@@ -487,6 +487,22 @@ Mô hình tham chiếu chạy được là `python/nilm_ref.py` (chỉ số nguy
      tỉ lệ là cách công bằng.
    - Đơn giá 5 bậc là hằng số cấu hình. Nhóm điền từ văn bản giá điện EVN áp dụng từ 1/11/2026, vì tài
      liệu này chưa có số liệu.
+9. Trạng thái bản C (14/12/2026, nhánh `nilm-c`, kế hoạch `docs/superpowers/plans/2026-12-14-nilm-c.md`):
+   - Đã có mục 1–5 trong `App/nilm/`. Mỗi quyết định khớp từng bit với `python/nilm_ref.py`: 8 phiên, 31.587 mẫu
+     10 Hz, 128 quyết định, 0 lệch (test `nilm_vec_*` của `tools/host_test.py`).
+   - Đã nối vào firmware:
+     - task T_NILM;
+     - lưu tập học ở trang flash 62;
+     - lệnh `nilm`, `learn <tên>`;
+     - trang OLED THIET BI;
+     - khung UART loại 5 NILM_EV.
+   - Công cụ PC:
+     - `python/nilm_eval.py upload` nạp tập học vào mạch và so CRC;
+     - `board` ghi phiên thử, mạch và Python chạy song song;
+     - `score` chấm theo kịch bản.
+   - Dung lượng: flash 55.872 / 61.440 B, RAM 18.896 / 19.456 B. Giới hạn C4 đã nâng ngày 14/12/2026; Debug dịch
+     bằng `-Os -g3`.
+   - Chưa làm: mục 7–8 (kWh, tiền điện theo thiết bị), học bằng nút trên mạch. Chưa thử trên mạch thật (Mốc 2).
 
 ---
 

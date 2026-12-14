@@ -40,3 +40,13 @@ Task 9: Ruling: test upload gom stdout vào StringIO (upload in tiếng Việt, 
 Task 9: Ruling: thêm hàm phụ lcs_pairs (để in bước sót), pair_events (ghép mạch–Python), load_script, score_files ngoài các hàm kế hoạch ghi; kịch bản sai dòng → ValueError có số dòng — nếu sai: chỉ thêm tên hàm.
 Task 9: Ruling: mô hình Python trong board học từ --data (mặc định data/raw/2026-12-14), cùng nguồn với upload, nên hai bên cùng tập học khi nạp bằng upload cùng --data — nếu sai: số cặp khớp thấp vì khác tập học, không phải lỗi mạch.
 Task 9: complete (commit "nilm-c T9"; tests: py -3.11 -I -m unittest discover -s python/tests → exit 0 — RED trước: 4 lỗi (chưa có NILM_EV_FMT/upload/score), sau: Ran 62 tests OK; chạy thử score trên kịch bản giả: đúng 3/4, sót "bat quat_so3", thừa 1).
+Task 10: Ruling: "3 bộ unittest" của kế hoạch = python/tests + firmware/NILM_FW/tools/tests (repo chỉ có 2 bộ Python) cộng host_test (C) — nếu sai: không có bộ thứ 3 nào bị bỏ sót.
+Task 10: Rà soát Review Focus (tự rà, không dùng reviewer riêng vì người dùng chưa cho dùng subagent):
+  1) trang 62 trắng/ghi dở/hỏng → svc_storage_load_nilm trả EMPTY/CRC và xóa tập học (1–2 bản trắng, khác seq, nilm_train_valid sai đều ra CRC); nilm in load=… — ổn, thử trên mạch ở Task 11.
+  2) nilm add/learn sai → PARAM (cú pháp, tên), RANGE (âm, > 65535), FULL (mẫu 65, lớp 9; learn cũng kiểm trước), không đổi trạng thái — ổn (nilm_train_add_limits + kiểm ở svc_nilm_learn).
+  3) tập học suy biến → nilm_knn_extremes_no_overflow + UBSan; z dùng int32 sau khi kẹp (Task 6) — ổn.
+  4) học: TẮT không ăn lượt, đầy thì hủy và phân lớp, quá 60 s hủy (bsp_sys_ms trừ không dấu, đúng khi tràn 49 ngày) — ổn; quá hạn thử trên mạch.
+  5) mất khung: qMeas đầy → nl_drop; khóa quá hạn → nl_lock, khung bỏ thành seq nhảy cóc nên Decimator gom lại; lúc ghi trang 62 T_Storage giữ khóa (kế thừa ưu tiên) nên T_NILM bỏ vài khung — ổn.
+Task 10: Ghi chú: chưa làm kWh/tiền theo thiết bị, học bằng nút; CLAUDE.md còn ghi "chỉ xét thiết bị ≥ 20 W" (sạc laptop < 20 W bắt bằng h3) — chờ người dùng.
+Task 10: complete (commit "nilm-c T10"; build.py --analyze → BUILD OK, 0 cảnh báo; host_test → ALL PASS (nilm_vec_dec 13202 khung / 2636 mẫu, knn 63 mẫu, core 8 phiên / 31587 mẫu / 128 quyết định, 0 lệch); build Debug + Release → BUILD OK, flash 55872 / 61440 B, RAM 18896 / 19456 B; python/tests Ran 62 OK; tools/tests Ran 92 OK; eval 2026-12-14: 128/128, giả 0, đầu-cuối 100 %).
+Final review: self-review (no subagent tool được phép dùng) — xem dòng Task 10 ở trên.
