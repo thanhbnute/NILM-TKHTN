@@ -40,7 +40,8 @@
 #define NV_AREA_START_ADDR 0x0800F000U
 #define NV_AREA_END_ADDR   0x08010000U
 #define NV_CAL_A_ADDR      0x0800F000U  /* trang 60: hiệu chuẩn bản A */
-#define NV_CAL_B_ADDR      0x0800F400U  /* trang 61: hiệu chuẩn bản B; trang 62–63 để dành cho v2 */
+#define NV_CAL_B_ADDR      0x0800F400U  /* trang 61: hiệu chuẩn bản B */
+#define NV_NILM_ADDR       0x0800F800U  /* trang 62: tập học NILM (3 bản ghi 214 B); trang 63 để dành (nhật ký kWh) */
 
 /* ---- UART với PC */
 #define COMM_BAUD_DEFAULT 115200U
@@ -93,6 +94,8 @@
 #define NILM_LEARN_TIMEOUT_MS   60000U  /* lệnh learn: không có sự kiện BẬT trong 60 s thì hủy */
 #define NILM_EV_RING            4U      /* vòng sự kiện chờ T_Comm gửi PC (đầy thì bỏ cũ nhất) */
 #define NILM_VIEW_RUN           4U      /* số thiết bị đang chạy chép cho trang OLED */
+#define NILM_TRAIN_CHUNK        204U    /* tập học 612 B lưu thành 3 bản ghi nv_record, mỗi bản 204 B payload */
+#define NILM_SAVE_LOCK_MS       500U    /* T_Storage chờ mutex NILM tối đa chừng này khi ghi tập học */
 
 /* ---- PZEM-004T v3 */
 #define PZEM_ADDR_DEFAULT 0xF8U      /* địa chỉ chung của PZEM (Modbus) */

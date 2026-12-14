@@ -1,6 +1,6 @@
 """build.py — Build firmware NILM bằng một lệnh (quy tắc G2, docs/04 mục 7).
 
-  py -3.11 -I firmware/NILM_FW/tools/build.py                   Debug (-Og -g3)
+  py -3.11 -I firmware/NILM_FW/tools/build.py                   Debug (-Os -g3)
   py -3.11 -I firmware/NILM_FW/tools/build.py --preset Release  Release (-Os)
   py -3.11 -I firmware/NILM_FW/tools/build.py --analyze         thêm -fanalyzer cho App/ (chạy trước khi bàn giao)
   py -3.11 -I firmware/NILM_FW/tools/build.py --clean           xóa build/<preset> rồi build lại từ đầu
