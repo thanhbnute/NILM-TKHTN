@@ -1,9 +1,14 @@
 /* test_nilm.c — Test đơn vị của App/nilm (Decimator, Detector, tập học, kNN, Nilm).
  * Phần so từng bit với python/nilm_ref.py nằm ở test_nilm_vectors.c. */
+#include <string.h>
+
 #include "app_config.h"
+#include "app_err.h"
 #include "meas_frame.h"
 #include "nilm_dec.h"
 #include "nilm_det.h"
+#include "nilm_knn.h"
+#include "nilm_train.h"
 #include "tcheck.h"
 
 TEST(nilm_dec_qfix)
@@ -134,4 +139,220 @@ TEST(nilm_det_level)
     CHECK_EQ(lvl.h3_mA, 7);
     det_push1(&r, 2000, 49, 7, -1);              /* vào QUÁ_ĐỘ */
     CHECK(!nilm_det_level(&r.det, &lvl));
+}
+
+/* ---- Tập học */
+/* Tập học hợp lệ nhỏ: ("a", 100, 2, 3), ("b", 65535, 0, 7) — giống test_train_bytes_layout của Python */
+static void train_make_ab(nilm_train_t *t)
+{
+    const int32_t a[3] = {100, 2, 3};
+    const int32_t b[3] = {65535, 0, 7};
+    nilm_train_clear(t);
+    CHECK_EQ(nilm_train_add(t, "a", a), APP_OK);
+    CHECK_EQ(nilm_train_add(t, "b", b), APP_OK);
+}
+
+TEST(nilm_train_add_limits)
+{
+    CHECK(nilm_train_name_ok("am_dun"));
+    CHECK(nilm_train_name_ok("abcdefghij1"));            /* 11 ký tự */
+    CHECK(!nilm_train_name_ok(""));
+    CHECK(!nilm_train_name_ok("Am"));
+    CHECK(!nilm_train_name_ok("abcdefghijkl"));          /* 12 ký tự */
+    CHECK(!nilm_train_name_ok("a-b"));
+    CHECK(!nilm_train_name_ok("a b"));
+    nilm_train_t t;
+    nilm_train_clear(&t);
+    const int32_t x[3] = {100, 2, 3};
+    const int32_t big[3] = {65536, 0, 0};
+    const int32_t neg[3] = {0, -1, 0};
+    CHECK_EQ(nilm_train_add(&t, "Am", x), APP_ERR_PARAM);
+    CHECK_EQ(nilm_train_add(&t, "a b", x), APP_ERR_PARAM);
+    CHECK_EQ(nilm_train_add(&t, "am_dun", big), APP_ERR_RANGE);
+    CHECK_EQ(nilm_train_add(&t, "am_dun", neg), APP_ERR_RANGE);
+    CHECK_EQ(t.n, 0);                                    /* lỗi không đổi trạng thái, không để lại lớp rỗng */
+    CHECK_EQ(t.n_cls, 0);
+    CHECK_EQ(nilm_train_add(&t, "am_dun", x), APP_OK);
+    CHECK_EQ(nilm_train_find(&t, "am_dun"), 0);
+    CHECK_EQ(nilm_train_find(&t, "quat"), -1);
+    char nm[3] = "c0";
+    for (uint32_t c = 1U; c < NILM_CLASS_MAX; c++) {
+        nm[1] = (char)('0' + (char)c);
+        CHECK_EQ(nilm_train_add(&t, nm, x), APP_OK);
+    }
+    CHECK_EQ(t.n_cls, 8);
+    CHECK_EQ(nilm_train_add(&t, "lop9", x), APP_ERR_FULL);   /* lớp thứ 9 */
+    CHECK_EQ(t.n_cls, 8);
+    CHECK_EQ(t.n, 8);
+    CHECK(nilm_train_valid(&t));
+
+    nilm_train_clear(&t);
+    for (uint32_t k = 0; k < NILM_TRAIN_MAX; k++) {
+        CHECK_EQ(nilm_train_add(&t, "am_dun", x), APP_OK);
+    }
+    CHECK_EQ(nilm_train_add(&t, "quat", x), APP_ERR_FULL);   /* mẫu thứ 65, tên lớp mới */
+    CHECK_EQ(nilm_train_add(&t, "am_dun", x), APP_ERR_FULL);
+    CHECK_EQ(t.n_cls, 1);
+    CHECK_EQ(t.n, 64);
+    CHECK_EQ(nilm_train_count(&t, 0), 64);
+    CHECK(nilm_train_valid(&t));
+}
+
+TEST(nilm_train_valid_rejects_corrupt)
+{
+    nilm_train_t t;
+    nilm_train_clear(&t);
+    CHECK(nilm_train_valid(&t));                         /* rỗng (đã lưu sau lệnh clr) là hợp lệ */
+    train_make_ab(&t);
+    CHECK(nilm_train_valid(&t));
+    train_make_ab(&t);
+    t.n = 65;
+    CHECK(!nilm_train_valid(&t));
+    train_make_ab(&t);
+    t.n_cls = 9;
+    CHECK(!nilm_train_valid(&t));
+    train_make_ab(&t);
+    t.rsv = 1;
+    CHECK(!nilm_train_valid(&t));
+    train_make_ab(&t);
+    t.smp[1].cls = 2;                                    /* cls ≥ n_cls */
+    CHECK(!nilm_train_valid(&t));
+    train_make_ab(&t);
+    t.smp[0].rsv = 1;
+    CHECK(!nilm_train_valid(&t));
+    train_make_ab(&t);
+    t.name[0][0] = 'A';                                  /* chữ hoa */
+    CHECK(!nilm_train_valid(&t));
+    train_make_ab(&t);
+    t.name[1][0] = 'a';                                  /* trùng tên "a" */
+    CHECK(!nilm_train_valid(&t));
+    train_make_ab(&t);
+    t.smp[1].cls = 0;                                    /* lớp "b" không còn mẫu */
+    CHECK(!nilm_train_valid(&t));
+    train_make_ab(&t);
+    t.smp[5].dq_dvar = 1;                                /* byte khác 0 ở mẫu chưa dùng */
+    CHECK(!nilm_train_valid(&t));
+    train_make_ab(&t);
+    t.name[3][0] = 'x';                                  /* tên ở lớp chưa dùng */
+    CHECK(!nilm_train_valid(&t));
+    train_make_ab(&t);
+    t.name[0][5] = 'x';                                  /* rác sau '\0' */
+    CHECK(!nilm_train_valid(&t));
+    train_make_ab(&t);
+    memset(t.name[0], 'a', NILM_NAME_LEN);               /* không có '\0' */
+    CHECK(!nilm_train_valid(&t));
+    memset(&t, 0xFF, sizeof t);                          /* trang flash trắng */
+    CHECK(!nilm_train_valid(&t));
+}
+
+TEST(nilm_train_crc_matches_python)
+{
+    nilm_train_t t;
+    train_make_ab(&t);
+    CHECK_EQ(sizeof t, 612);
+    CHECK_EQ(nilm_train_crc(&t), 0xEF97);                /* CRC_AB của python/tests/test_nilm_eval.py */
+}
+
+/* ---- kNN (số mong đợi tính bằng python/nilm_ref.py) */
+static void train_add3(nilm_train_t *t, const char *name, int32_t a, int32_t b, int32_t c)
+{
+    const int32_t x[3] = {a, b, c};
+    CHECK_EQ(nilm_train_add(t, name, x), APP_OK);
+}
+
+TEST(nilm_knn_feat_clamps)
+{
+    int32_t x[3];
+    nilm_knn_feat(-70000, 70000, -5, x);
+    CHECK_EQ(x[0], 65535);
+    CHECK_EQ(x[1], 65535);
+    CHECK_EQ(x[2], 5);
+    nilm_knn_feat(INT32_MIN, INT32_MAX, 0, x);           /* |INT32_MIN| không tràn */
+    CHECK_EQ(x[0], 65535);
+    CHECK_EQ(x[1], 65535);
+    CHECK_EQ(x[2], 0);
+}
+
+TEST(nilm_knn_basic)
+{
+    nilm_train_t t;
+    nilm_knn_t k;
+    int64_t best = -1;
+    const int32_t near[3] = {1050, 11, 5};
+    const int32_t far[3] = {5000, 500, 100};
+    nilm_train_clear(&t);
+    nilm_knn_fit(&k, &t);
+    CHECK_EQ(k.n, 0);
+    CHECK_EQ(k.reject, NILM_REJECT_NONE);
+    CHECK_EQ(nilm_knn_classify(&k, &t, near, &best), -1);
+    CHECK_EQ(best, 0);
+    train_add3(&t, "a", 1000, 10, 5);
+    train_add3(&t, "a", 1100, 12, 5);
+    nilm_knn_fit(&k, &t);
+    CHECK_EQ(k.mean[0], 1050);
+    CHECK_EQ(k.mean[1], 11);
+    CHECK_EQ(k.mean[2], 5);
+    CHECK_EQ(k.std[0], 50);
+    CHECK_EQ(k.std[1], 1);
+    CHECK_EQ(k.std[2], 1);                               /* phương sai 0 → std tối thiểu 1 */
+    CHECK_EQ(k.reject, 1572864);
+    CHECK_EQ(nilm_knn_classify(&k, &t, near, &best), 0);
+    CHECK_EQ(best, 131072);
+    CHECK_EQ(nilm_knn_classify(&k, &t, far, &best), -1);
+    CHECK_EQ(best, 16597188608LL);                       /* > INT32_MAX: khoảng cách int64 */
+    train_add3(&t, "a", 1200, 14, 5);                    /* tập học đổi mà chưa fit lại */
+    CHECK_EQ(nilm_knn_classify(&k, &t, near, &best), -1);
+    CHECK_EQ(best, 0);
+}
+
+TEST(nilm_knn_single_example_class_wins_when_close)
+{
+    /* cluster() của test Python (seed 1 và 3, lấy trị tuyệt đối) + quạt vừa học 1 lần */
+    const int32_t am[5][3] = {{13828, 8, 203}, {13871, 8, 199}, {13827, 5, 203}, {13848, 5, 202}, {13844, 4, 197}};
+    const int32_t sac[5][3] = {{265, 8, 61}, {258, 1, 61}, {280, 10, 61}, {254, 9, 57}, {308, 5, 59}};
+    nilm_train_t t;
+    nilm_knn_t k;
+    int64_t best = 0;
+    nilm_train_clear(&t);
+    for (uint32_t i = 0; i < 5U; i++) {
+        train_add3(&t, "am_dun", am[i][0], am[i][1], am[i][2]);
+    }
+    for (uint32_t i = 0; i < 5U; i++) {
+        train_add3(&t, "sac_laptop", sac[i][0], sac[i][1], sac[i][2]);
+    }
+    train_add3(&t, "quat_so3", 330, 207, 5);
+    nilm_knn_fit(&k, &t);
+    CHECK_EQ(k.reject, 1389);
+    CHECK_EQ(k.reject_of[0], 1389);
+    CHECK_EQ(k.reject_of[1], 1851);                      /* lớp nhiễu hơn: ngưỡng rộng hơn */
+    CHECK_EQ(k.reject_of[2], 1389);                      /* lớp 1 mẫu: ngưỡng chung */
+    const int32_t q[3] = {326, 204, 4};
+    CHECK_EQ(nilm_knn_classify(&k, &t, q, &best), 2);
+    CHECK_EQ(best, 186);
+}
+
+TEST(nilm_knn_extremes_no_overflow)
+{
+    nilm_train_t t;
+    nilm_knn_t k;
+    int64_t best = 0;
+    nilm_train_clear(&t);
+    for (uint32_t i = 0; i < NILM_TRAIN_MAX; i++) {
+        const int32_t v = (i & 1U) != 0U ? 65535 : 0;
+        train_add3(&t, "x", v, v, v);
+    }
+    nilm_knn_fit(&k, &t);                                /* 2016 cặp cùng lớp: tổng khoảng cách int64 */
+    CHECK_EQ(k.mean[0], 32767);
+    CHECK_EQ(k.std[0], 32767);
+    CHECK_EQ(k.reject, 1198371);
+    const int32_t q[3] = {65535, 0, 65535};
+    CHECK_EQ(nilm_knn_classify(&k, &t, q, &best), 0);
+    CHECK_EQ(best, 262144);
+    nilm_train_clear(&t);
+    train_add3(&t, "x", 0, 0, 0);                        /* 1 mẫu: std = 1, không có cặp → không có ngưỡng */
+    nilm_knn_fit(&k, &t);
+    CHECK_EQ(k.reject, NILM_REJECT_NONE);
+    const int32_t q2[3] = {65535, 65535, 65535};
+    CHECK_EQ(nilm_knn_classify(&k, &t, q2, &best), -1);
+    CHECK_EQ(best, 844399160524800LL);                   /* 3 × (65535·256)² */
 }
