@@ -36,3 +36,7 @@ Task 8: Ruling: T_Comm chỉ lấy sự kiện khi đang bật luồng; tắt lu
 Task 8: Ruling: nút Học chưa dùng (kế hoạch không có; menu học bằng nút ở docs/00 B3.2 để sau) — học bằng lệnh "learn <tên>" qua UART — nếu sai: thiếu cách học không cần PC.
 Task 8: Ghi chú: độ sâu ngăn xếp xấu nhất (từ .ci, chưa kể RTOS + 64 B ngữ cảnh): T_UI 372/768, T_NILM 488/768, T_Comm 540/896, T_Storage 196/512 B; kiểm lại bằng "stat stk" trên mạch ở Task 11.
 Task 8: complete (commit "nilm-c T8"; tests: py -3.11 -I firmware/NILM_FW/tools/host_test.py → exit 0 — ALL PASS (66 test, 888 phép kiểm); build.py Debug và Release → BUILD OK, flash 55872 / 61440 B, RAM 18896 / 19456 B, check_rules 0, C2 0).
+Task 9: Ruling: test upload gom stdout vào StringIO (upload in tiếng Việt, console Windows cp1252 làm UnicodeEncodeError khi gọi thẳng ngoài main) — nếu sai: chỉ ở test.
+Task 9: Ruling: thêm hàm phụ lcs_pairs (để in bước sót), pair_events (ghép mạch–Python), load_script, score_files ngoài các hàm kế hoạch ghi; kịch bản sai dòng → ValueError có số dòng — nếu sai: chỉ thêm tên hàm.
+Task 9: Ruling: mô hình Python trong board học từ --data (mặc định data/raw/2026-12-14), cùng nguồn với upload, nên hai bên cùng tập học khi nạp bằng upload cùng --data — nếu sai: số cặp khớp thấp vì khác tập học, không phải lỗi mạch.
+Task 9: complete (commit "nilm-c T9"; tests: py -3.11 -I -m unittest discover -s python/tests → exit 0 — RED trước: 4 lỗi (chưa có NILM_EV_FMT/upload/score), sau: Ran 62 tests OK; chạy thử score trên kịch bản giả: đúng 3/4, sót "bat quat_so3", thừa 1).

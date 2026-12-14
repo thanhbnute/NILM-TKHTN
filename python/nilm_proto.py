@@ -16,6 +16,7 @@ T_MEAS = 1          # mạch → PC: MeasFrame 32 B
 T_CAPTURE = 2       # mạch → PC: 64 cặp mẫu thô u32 (V bit 11:0, I bit 27:16)
 T_REPLAY_IN = 3     # PC → mạch: 64 × {u16 V, u16 I}
 T_REPLAY_OUT = 4    # mạch → PC: kết quả DSP 52 B + MeasFrame 32 B
+T_NILM_EV = 5       # mạch → PC: sự kiện NILM 32 B (proto_nilm_ev_t), khi stream on; seq = số thứ tự sự kiện
 
 MEAS_FMT = "<IiiiiHHHHHBB"
 MEAS_KEYS = ("t_ms", "v_mV", "i_mA", "p_dW", "q_dvar", "pf_x1000", "f_cHz", "h3_mA", "h5_mA", "seq", "src",
@@ -25,6 +26,11 @@ REPLAY_OUT_KEYS = ("v_rms_q4", "i_rms_q4", "p_q8", "q_q8", "h3_q4", "h5_q4", "f_
                    "i_min_lsb", "i_max_lsb", "off_v_q4", "off_i_q4")
 REPLAY_OUT_LEN = struct.calcsize(REPLAY_OUT_FMT) + struct.calcsize(MEAS_FMT)
 assert struct.calcsize(MEAS_FMT) == 32 and REPLAY_OUT_LEN == 84
+NILM_EV_FMT = "<IBBBBiii12s"   # t_ms | act (1 bật, 2 tắt) | flags | n_run | rsv | ΔP dW | ΔQ dvar | Δh3 mA | tên
+NILM_EV_KEYS = ("t_ms", "act", "flags", "n_run", "dp_dW", "dq_dvar", "dh3_mA", "name")
+NILM_FL_LEARNED = 0x01   # sự kiện BẬT vừa được học
+NILM_FL_UNKNOWN = 0x02   # không xác định được thiết bị
+assert struct.calcsize(NILM_EV_FMT) == 32
 
 
 def crc16_modbus(data: bytes, crc: int = 0xFFFF) -> int:
@@ -131,6 +137,15 @@ def unpack_meas(payload: bytes) -> dict:
     if len(payload) != 32:
         raise ValueError(f"MeasFrame cần 32 B, nhận {len(payload)}")
     return dict(zip(MEAS_KEYS, struct.unpack(MEAS_FMT, payload)))
+
+
+def unpack_nilm_ev(payload: bytes) -> dict:
+    """proto_nilm_ev_t 32 B → dict (khóa NILM_EV_KEYS); tên bỏ phần đệm '\\0' ("" = không xác định)."""
+    if len(payload) != 32:
+        raise ValueError(f"sự kiện NILM cần 32 B, nhận {len(payload)}")
+    t, act, flags, n_run, _rsv, dp, dq, dh3, name = struct.unpack(NILM_EV_FMT, payload)
+    name = name.split(b"\0", 1)[0].decode("ascii", errors="replace")
+    return dict(zip(NILM_EV_KEYS, (t, act, flags, n_run, dp, dq, dh3, name)))
 
 
 def unpack_replay_out(payload: bytes) -> tuple[dict, dict]:

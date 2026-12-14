@@ -4,6 +4,9 @@ Cách dùng:
   py -3.11 -I python/nilm_eval.py eval data/raw/2026-12-14
   py -3.11 -I python/nilm_eval.py vectors data/raw/2026-12-14 build/host/nilm_vectors.txt [--files a.csv,b.csv]
   py -3.11 -I python/nilm_eval.py live --port COM8 [--seconds 30]   (học từ toàn bộ dữ liệu 14/12, in từng quyết định)
+  py -3.11 -I python/nilm_eval.py upload --port COM8 [--data D] [--save]   (nạp tập học vào mạch, so CRC)
+  py -3.11 -I python/nilm_eval.py board --port COM8 --seconds 600 --out data/raw/<ngày>/thu1   (ghi phiên thử)
+  py -3.11 -I python/nilm_eval.py score kich_ban.txt data/raw/<ngày>/thu1/su_kien.csv      (chấm theo kịch bản)
 """
 from __future__ import annotations
 
@@ -445,6 +448,172 @@ def live(port: str, seconds: float, data_dir: Path = DEFAULT_DATA, baud: int = 1
     return 0
 
 
+# ---------------------------------------------------------------- nạp tập học, ghi phiên thử trên mạch, chấm điểm
+def upload(link, train: list[tuple[tuple[int, int, int], str]], save: bool) -> int:
+    """Nạp tập học vào mạch: "nilm clr" → mỗi mẫu "nilm add <tên> <dp> <dq> <dh3>" (dừng ở trả lời không phải OK)
+    → "nilm" lấy crc= so với train_crc(train) → "nilm save" nếu save. link có command(line) -> str | None.
+    Trả 0 khi CRC khớp (và lưu được nếu save), 1 nếu không."""
+    want = train_crc(train)                             # ValueError ngay nếu tập học sai luật
+    lines = ["nilm clr"] + [f"nilm add {lb} {x[0]} {x[1]} {x[2]}" for x, lb in train]
+    for line in lines:
+        r = link.command(line)
+        if r is None or not r.startswith("OK "):
+            print(f"{line!r} → {r!r}")
+            return 1
+    r = link.command("nilm")
+    m = re.search(r"crc=0x([0-9A-Fa-f]+)", r or "")
+    got = int(m.group(1), 16) if m else None
+    if got != want:
+        print(f"CRC lệch: mạch {r!r}, PC 0x{want:04X}")
+        return 1
+    print(f"đã nạp {len(train)} mẫu, CRC 0x{want:04X} khớp")
+    if save:
+        r = link.command("nilm save")
+        if r is None or not r.startswith("OK "):
+            print(f"'nilm save' → {r!r}")
+            return 1
+        print("đã xếp lệnh lưu flash; kiểm: lệnh stat (st_err không tăng) hoặc reset rồi lệnh nilm (load=OK)")
+    return 0
+
+
+def lcs_pairs(a: list, b: list) -> list[tuple[int, int]]:
+    """Các cặp chỉ số (i, j) của một dãy con chung dài nhất giữa a và b (theo thứ tự)."""
+    L = [[0] * (len(b) + 1) for _ in range(len(a) + 1)]
+    for i in range(len(a) - 1, -1, -1):
+        for j in range(len(b) - 1, -1, -1):
+            L[i][j] = L[i + 1][j + 1] + 1 if a[i] == b[j] else max(L[i + 1][j], L[i][j + 1])
+    out, i, j = [], 0, 0
+    while i < len(a) and j < len(b):
+        if a[i] == b[j]:
+            out.append((i, j))
+            i, j = i + 1, j + 1
+        elif L[i + 1][j] >= L[i][j + 1]:
+            i += 1
+        else:
+            j += 1
+    return out
+
+
+def score(expected: list[tuple[str, str]], got: list[tuple[str, str]]) -> tuple[int, int]:
+    """(số bước đúng, tổng số bước): bước đúng là bước (act, thiết bị) nằm trong dãy con chung dài nhất."""
+    return len(lcs_pairs(expected, got)), len(expected)
+
+
+def pair_events(a: list[tuple], b: list[tuple], tol_ms: int = 1000) -> int:
+    """Số cặp sự kiện (t_ms, act, device) của a và b cùng act + device, lệch ≤ tol_ms (ghép tham lam theo thời gian)."""
+    used: set[int] = set()
+    n_pair = 0
+    for t, act, dev in a:
+        for j, (t2, act2, dev2) in enumerate(b):
+            if j not in used and act2 == act and dev2 == dev and abs(t2 - t) <= tol_ms:
+                used.add(j)
+                n_pair += 1
+                break
+    return n_pair
+
+
+EV_COLS = ("host_s", "t_ms", "nguon", "act", "device", "dp", "dq", "dh3")
+
+
+def board(port: str, seconds: float, out_dir: Path, data_dir: Path = DEFAULT_DATA, baud: int = 115200) -> int:
+    """Ghi một phiên thử: bật stream; ghi out_dir/frames.csv (host_s + MEAS_KEYS, như data/raw) và out_dir/su_kien.csv
+    (sự kiện của mạch, nguon=mach, và của mô hình Python học từ data_dir chạy song song, nguon=python); in từng sự
+    kiện; cuối in số sự kiện mỗi bên và số cặp khớp (cùng act + thiết bị, lệch ≤ 1000 ms theo t_ms của mạch)."""
+    import serial                                       # pyserial
+    k, _ = fitted_knn(data_dir)
+    nilm = n.Nilm(k)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    events: list[list] = []
+    stats = {"frames": 0, "lost": 0, "crc": 0}
+    t0 = time.time()
+
+    def add(src: str, t_ms: int, act: str, device: str | None, dp: int, dq: int, dh3: int) -> None:
+        host = time.time() - t0
+        events.append([f"{host:.3f}", t_ms, src, act, device or "-", dp, dq, dh3])
+        print(f"{host:7.1f} s  {'MẠCH  ' if src == 'mach' else 'PYTHON'} {'BẬT' if act == 'bat' else 'TẮT'} "
+              f"{device or 'không xác định':14s} ΔP {dp / 10:+8.1f} W  ΔQ {dq / 10:+6.1f} var  Δh3 {dh3:+4d} mA",
+              flush=True)
+
+    ser = serial.Serial(port, baud, timeout=0.05)
+    fh = open(out_dir / "frames.csv", "w", newline="", encoding="utf-8")
+    w = csv.writer(fh)
+    w.writerow(("host_s",) + proto.MEAS_KEYS)
+
+    def frames():
+        par = proto.StreamParser()
+        last = None
+        end = time.time() + seconds
+        while time.time() < end:
+            for evt in par.feed(ser.read(4096)):
+                if evt[0] != "frame":
+                    continue
+                if evt[1] == proto.T_NILM_EV:
+                    e = proto.unpack_nilm_ev(evt[3])
+                    add("mach", e["t_ms"], "bat" if e["act"] == 1 else "tat", e["name"] or None,
+                        e["dp_dW"], e["dq_dvar"], e["dh3_mA"])
+                elif evt[1] == proto.T_MEAS:
+                    m = proto.unpack_meas(evt[3])
+                    if last is not None:
+                        stats["lost"] += (m["seq"] - last - 1) & 0xFFFF
+                    last = m["seq"]
+                    stats["frames"] += 1
+                    w.writerow([f"{time.time() - t0:.3f}"] + [m[c] for c in proto.MEAS_KEYS])
+                    yield m
+            stats["crc"] = par.crc_errors
+
+    try:
+        time.sleep(0.2)
+        ser.reset_input_buffer()
+        ser.write(b"stream off\r\n")
+        time.sleep(0.3)
+        ser.reset_input_buffer()
+        ser.write(b"stream on\r\n")
+        run_frames(frames(), nilm, lambda d, _n: add("python", d.t_ms, d.action, d.device, d.dp, d.dq, d.dh3))
+    finally:
+        ser.write(b"stream off\r\n")
+        time.sleep(0.2)
+        ser.close()
+        fh.close()
+    with open(out_dir / "su_kien.csv", "w", newline="", encoding="utf-8") as f2:
+        w2 = csv.writer(f2)
+        w2.writerow(EV_COLS)
+        w2.writerows(events)
+    mach = [(e[1], e[3], e[4]) for e in events if e[2] == "mach"]
+    py = [(e[1], e[3], e[4]) for e in events if e[2] == "python"]
+    print(f"{stats['frames']} khung, mất {stats['lost']}, lỗi CRC {stats['crc']}; sự kiện: mạch {len(mach)}, "
+          f"Python {len(py)}, khớp {pair_events(mach, py)}; ghi {out_dir / 'frames.csv'}, {out_dir / 'su_kien.csv'}")
+    return 0
+
+
+def load_script(path: Path) -> list[tuple[str, str]]:
+    """Kịch bản thử: mỗi dòng "bat <tên>" / "tat <tên>"; "#" là chú thích, dòng trống bỏ qua."""
+    out = []
+    for no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        parts = line.split()
+        if len(parts) != 2 or parts[0] not in ("bat", "tat"):
+            raise ValueError(f"{path}:{no}: cần 'bat <tên>' hoặc 'tat <tên>', gặp {line!r}")
+        out.append((parts[0], parts[1]))
+    return out
+
+
+def score_files(script: Path, events_csv: Path) -> int:
+    """In điểm của su_kien.csv (chỉ nguon == mach) so với kịch bản."""
+    exp = load_script(script)
+    with open(events_csv, newline="", encoding="utf-8") as fh:
+        got = [(r["act"], r["device"]) for r in csv.DictReader(fh) if r["nguon"] == "mach"]
+    pairs = lcs_pairs(exp, got)
+    ok, total = len(pairs), len(exp)
+    hit = {i for i, _ in pairs}
+    print(f"đúng {ok}/{total} ({100.0 * ok / total if total else 0.0:.1f} %), sự kiện thừa {len(got) - ok}")
+    for i, (act, dev) in enumerate(exp):
+        if i not in hit:
+            print(f"  sót bước {i + 1}: {act} {dev}")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     for st in (sys.stdout, sys.stderr):                 # cửa sổ Windows mặc định cp1252
         try:
@@ -463,6 +632,18 @@ def main(argv: list[str]) -> int:
     p.add_argument("--port", required=True)
     p.add_argument("--seconds", type=float, default=30.0)
     p.add_argument("--data", type=Path, default=DEFAULT_DATA)
+    p = sub.add_parser("upload")
+    p.add_argument("--port", required=True)
+    p.add_argument("--data", type=Path, default=DEFAULT_DATA)
+    p.add_argument("--save", action="store_true", help="ghi tập học vào flash của mạch (trang 62)")
+    p = sub.add_parser("board")
+    p.add_argument("--port", required=True)
+    p.add_argument("--seconds", type=float, default=600.0)
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--data", type=Path, default=DEFAULT_DATA)
+    p = sub.add_parser("score")
+    p.add_argument("script", type=Path)
+    p.add_argument("events", type=Path)
     a = ap.parse_args(argv)
     if a.cmd == "eval":
         print(format_report(evaluate(a.data_dir)))
@@ -474,6 +655,22 @@ def main(argv: list[str]) -> int:
         for e in errs[:20]:
             print("  " + e)
         return 1 if errs else 0
+    if a.cmd == "upload":
+        import serial                                   # pyserial
+        from nilm_uart import Link
+        _, train = fitted_knn(a.data)
+        ser = serial.Serial(a.port, 115200, timeout=0.05)
+        try:
+            link = Link(ser)
+            link.command("stream off")
+            link.drain(0.3)
+            return upload(link, train, a.save)
+        finally:
+            ser.close()
+    if a.cmd == "board":
+        return board(a.port, a.seconds, a.out, a.data)
+    if a.cmd == "score":
+        return score_files(a.script, a.events)
     return live(a.port, a.seconds, a.data)
 
 
