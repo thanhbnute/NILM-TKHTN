@@ -543,9 +543,15 @@ Ghi chú về flash:
 
 | Vùng | Địa chỉ | Nội dung |
 |---|---|---|
-| Trang 60 | 0x0800F000 | Bảng thiết bị, tên, tập học kNN, hệ số hiệu chuẩn (KV, KI, PHASECAL) |
-| Trang 61 | 0x0800F400 | Bản sao của trang 60, để cập nhật an toàn |
-| Trang 62–63 | 0x0800F800 | Nhật ký điện năng ghi xoay vòng |
+| Trang 60 | 0x0800F000 | Hệ số hiệu chuẩn (KV, KI, PHASECAL), bản A |
+| Trang 61 | 0x0800F400 | Hệ số hiệu chuẩn, bản B (ghi luân phiên với bản A, bản có seq lớn hơn thắng) |
+| Trang 62 | 0x0800F800 | Tập học NILM: 3 bản ghi `nv_record` kiểu 3/4/5, mỗi bản 214 B (8 B đầu + 204 B + CRC), cùng seq, ghép thành `nilm_train_t` 612 B (≤ 64 mẫu, ≤ 8 lớp có tên) |
+| Trang 63 | 0x0800FC00 | Nhật ký điện năng ghi xoay vòng (v2, chưa làm) |
+
+Cập nhật 14/12/2026 (NILM bản C): tên thiết bị và tập học chuyển sang trang 62, nên nhật ký điện năng chỉ còn
+trang 63. Tập học chỉ có 1 bản: mất điện lúc ghi thì lần khởi động sau báo `load=CRC` và tập học rỗng; khi đó nạp
+lại từ PC bằng `python/nilm_eval.py upload`. Ghi tập học chỉ khi có lệnh `nilm save`, nên trang 62 gần như không mòn.
+Hai dòng tính tuổi thọ dưới đây viết cho 2 trang nhật ký; với 1 trang thì tuổi thọ còn khoảng một nửa.
 
 - Mỗi bản ghi nhật ký 40 B, mỗi trang chứa 25 bản ghi.
 - Ghi 10 phút một lần thì một trang dùng được 250 phút.

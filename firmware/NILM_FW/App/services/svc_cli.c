@@ -20,11 +20,12 @@
 #include "svc_capture.h"
 #include "svc_comm.h"
 #include "svc_meas.h"
+#include "svc_nilm.h"
 #include "svc_pzem.h"
 #include "svc_storage.h"
 #include "svc_ui.h"
 
-#define CLI_MAX_ARGS 5U
+#define CLI_MAX_ARGS 6U   /* "nilm add <tên> <dp> <dq> <dh3>" có 6 từ */
 
 typedef app_err_t (*svc_cli_fn_t)(uint8_t argc, char **argv, fmt_t *out, svc_cli_action_t *act);
 
@@ -185,7 +186,9 @@ static app_err_t cmd_stat(uint8_t argc, char **argv, fmt_t *out, svc_cli_action_
     kv_u32(out, "adc_err", bsp_adc_error_count());
     kv_u32(out, "adc_st", ms.start_err);
     kv_u32(out, "drop", ms.stream_drops);
-    kv_u32(out, "nilm_drop", ms.nilm_drops);
+    kv_u32(out, "nl_drop", ms.nilm_drops);
+    svc_nilm_status_t ns;
+    kv_u32(out, "nl_lock", svc_nilm_status(&ns) == APP_OK ? ns.lock_timeouts : UINT32_MAX);
     kv_u32(out, "uart_err", bsp_uart_pc_errors());
     kv_u32(out, "rx_crc", cs.crc_err);
     kv_u32(out, "rx_len", cs.len_err);
@@ -294,6 +297,9 @@ static app_err_t cmd_stream(uint8_t argc, char **argv, fmt_t *out, svc_cli_actio
     if (argc != 2U || parse_on_off(argv[1], &on) != APP_OK) {
         return APP_ERR_PARAM;
     }
+    if (on) {
+        svc_nilm_drop_events();     /* chỉ gửi sự kiện NILM từ lúc bật luồng */
+    }
     svc_meas_set_stream(on);
     fmt_str(out, on ? " on" : " off");
     return APP_OK;
@@ -355,6 +361,146 @@ static app_err_t cmd_cal(uint8_t argc, char **argv, fmt_t *out, svc_cli_action_t
     fmt_str(out, " load=");
     fmt_str(out, app_err_str(svc_calib_load_result()));
     kv_u32(out, "seq", ss.seq);
+    return APP_OK;
+}
+
+/* In tình trạng NILM: số mẫu, lớp, CRC tập học, số đếm, tên đang học, kết quả nạp flash */
+static app_err_t nilm_print_status(fmt_t *out)
+{
+    svc_nilm_status_t st;
+    app_err_t e = svc_nilm_status(&st);
+    if (e != APP_OK) {
+        return e;
+    }
+    kv_u32(out, "n", st.n_smp);
+    kv_u32(out, "cls", st.n_cls);
+    kv_hex(out, "crc", st.crc);
+    kv_u32(out, "fit", st.fitted ? 1U : 0U);
+    kv_u32(out, "run", st.n_run);
+    kv_u32(out, "ev", st.events);
+    kv_u32(out, "unk", st.unknown);
+    kv_u32(out, "lock", st.lock_timeouts);
+    kv_u32(out, "lost", st.ev_lost);
+    fmt_str(out, " learn=");
+    fmt_str(out, st.learn[0] != '\0' ? st.learn : "-");
+    fmt_str(out, " load=");
+    fmt_str(out, app_err_str(st.load));
+    return APP_OK;
+}
+
+/* In " tên:số_mẫu" cho từng lớp */
+static app_err_t nilm_print_cls(fmt_t *out)
+{
+    for (uint8_t c = 0; c < NILM_CLASS_MAX; c++) {
+        char name[NILM_NAME_LEN];
+        uint8_t n = 0;
+        app_err_t e = svc_nilm_class(c, name, &n);
+        if (e == APP_ERR_RANGE) {
+            break;
+        }
+        if (e != APP_OK) {
+            return e;
+        }
+        fmt_char(out, ' ');
+        fmt_str(out, name);
+        fmt_char(out, ':');
+        fmt_u32(out, n);
+    }
+    return APP_OK;
+}
+
+/* In " tên:P" (0,1 W) cho từng thiết bị đang chạy (tối đa NILM_VIEW_RUN) */
+static app_err_t nilm_print_run(fmt_t *out)
+{
+    svc_nilm_view_t v;
+    app_err_t e = svc_nilm_view(&v);
+    if (e != APP_OK) {
+        return e;
+    }
+    for (uint32_t i = 0; i < v.n_run && i < NILM_VIEW_RUN; i++) {
+        fmt_char(out, ' ');
+        fmt_str(out, v.run_name[i]);
+        fmt_char(out, ':');
+        fmt_i32(out, v.run_p_dW[i]);
+    }
+    return APP_OK;
+}
+
+/* nilm add <tên> <dp_dW> <dq_dvar> <dh3_mA>: thêm 1 mẫu học (giá trị tuyệt đối 0…65535) */
+static app_err_t nilm_add(char **argv, fmt_t *out)
+{
+    int32_t x[3];
+    for (uint32_t j = 0; j < 3U; j++) {
+        if (!cli_args_i32(argv[3U + j], &x[j])) {
+            return APP_ERR_PARAM;
+        }
+    }
+    app_err_t e = svc_nilm_add(argv[2], x);
+    if (e != APP_OK) {
+        return e;
+    }
+    svc_nilm_status_t st;
+    e = svc_nilm_status(&st);
+    if (e == APP_OK) {
+        kv_u32(out, "n", st.n_smp);
+        kv_u32(out, "cls", st.n_cls);
+    }
+    return e;
+}
+
+/* nilm | nilm cls | nilm run | nilm add <tên> <dp> <dq> <dh3> | nilm clr | nilm reset | nilm save */
+static app_err_t cmd_nilm(uint8_t argc, char **argv, fmt_t *out, svc_cli_action_t *act)
+{
+    (void)act;
+    if (argc == 1U) {
+        return nilm_print_status(out);
+    }
+    fmt_char(out, ' ');
+    fmt_str(out, argv[1]);
+    if (argc == 6U && strcmp(argv[1], "add") == 0) {
+        return nilm_add(argv, out);
+    }
+    if (argc != 2U) {
+        return APP_ERR_PARAM;
+    }
+    if (strcmp(argv[1], "cls") == 0) {
+        return nilm_print_cls(out);
+    }
+    if (strcmp(argv[1], "run") == 0) {
+        return nilm_print_run(out);
+    }
+    if (strcmp(argv[1], "clr") == 0) {
+        return svc_nilm_clear();
+    }
+    if (strcmp(argv[1], "reset") == 0) {
+        return svc_nilm_reset();
+    }
+    if (strcmp(argv[1], "save") == 0) {
+        return svc_storage_request_save_nilm();
+    }
+    return APP_ERR_PARAM;
+}
+
+/* learn <tên>: học ở sự kiện BẬT kế tiếp (hủy nếu quá NILM_LEARN_TIMEOUT_MS); learn: hủy lượt học */
+static app_err_t cmd_learn(uint8_t argc, char **argv, fmt_t *out, svc_cli_action_t *act)
+{
+    (void)act;
+    if (argc > 2U) {
+        return APP_ERR_PARAM;
+    }
+    const char *name = (argc == 2U) ? argv[1] : NULL;
+    app_err_t e = svc_nilm_learn(name);
+    if (e != APP_OK) {
+        return e;
+    }
+    fmt_char(out, ' ');
+    if (name == NULL) {
+        fmt_char(out, '-');
+    } else {
+        fmt_str(out, name);
+        fmt_char(out, ' ');
+        fmt_u32(out, NILM_LEARN_TIMEOUT_MS / 1000U);
+    }
     return APP_OK;
 }
 
@@ -464,7 +610,8 @@ static const svc_cli_cmd_t s_cmds[] = {
     {"help", cmd_help},     {"ver", cmd_ver},       {"stat", cmd_stat},   {"reg", cmd_reg},
     {"meas", cmd_meas},     {"raw", cmd_raw},       {"cap", cmd_cap},     {"stream", cmd_stream},
     {"baud", cmd_baud},     {"cal", cmd_cal},       {"pzem", cmd_pzem},   {"replay", cmd_replay},
-    {"fault", cmd_fault},   {"reset", cmd_reset},   {"test", cmd_test},
+    {"fault", cmd_fault},   {"reset", cmd_reset},   {"test", cmd_test},   {"nilm", cmd_nilm},
+    {"learn", cmd_learn},
 };
 #define CLI_NCMDS ((uint8_t)(sizeof s_cmds / sizeof s_cmds[0]))
 

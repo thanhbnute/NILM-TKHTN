@@ -11,6 +11,7 @@
 #include "nilm_core.h"
 #include "nilm_dec.h"
 #include "nilm_knn.h"
+#include "svc_storage.h"
 
 _Static_assert(PROTO_NILM_NAME_LEN == NILM_NAME_LEN, "tên trong proto_nilm_ev_t phải dài bằng tên lớp");
 _Static_assert(NILM_EV_RING >= 1U && NILM_EV_RING <= 255U, "vòng sự kiện đếm bằng uint8_t");
@@ -47,12 +48,11 @@ static void reset_run(void)
 
 void svc_nilm_init(void)
 {
-    nilm_train_clear(&s_train);
+    memset(&s_cnt, 0, sizeof s_cnt);
+    s_cnt.load = svc_storage_load_nilm(&s_train);   /* hỏng hay trắng thì tập học rỗng */
     nilm_knn_fit(&s_knn, &s_train);
     s_dirty = false;
     reset_run();
-    memset(&s_cnt, 0, sizeof s_cnt);
-    s_cnt.load = APP_ERR_EMPTY;     /* Task 7: nạp tập học từ trang flash 62 */
     s_ev_head = 0U;
     s_ev_n = 0U;
     s_has_ev = false;

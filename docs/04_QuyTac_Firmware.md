@@ -245,7 +245,7 @@ Các kênh:
 
 | Việc | Lệnh (chạy ở thư mục gốc dự án) |
 |---|---|
-| Build Debug (`-Og -g3`) | `py -3.11 -I firmware/NILM_FW/tools/build.py` |
+| Build Debug (`-Os -g3`, từ 14/12/2026) | `py -3.11 -I firmware/NILM_FW/tools/build.py` |
 | Build Release (`-Os`) | `py -3.11 -I firmware/NILM_FW/tools/build.py --preset Release` |
 | Build kèm phân tích tĩnh | `py -3.11 -I firmware/NILM_FW/tools/build.py --analyze` |
 | Chỉ kiểm quy tắc | `py -3.11 -I firmware/NILM_FW/tools/check_rules.py` |

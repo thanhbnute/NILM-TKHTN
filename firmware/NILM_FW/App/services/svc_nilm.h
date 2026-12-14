@@ -11,7 +11,7 @@
  *            NILM_LEARN_TIMEOUT_MS → hủy, learn_timeouts++
  * Hằng số  : NILM_QUEUE_DEPTH, NILM_WAIT_MS, NILM_LOCK_MS, NILM_LEARN_TIMEOUT_MS, NILM_EV_RING, NILM_VIEW_RUN
  *            (app_config.h); PROTO_NILM_* (proto.h)
- * Cách thử : thuật toán thử trên PC (host_test.py: nilm_vec_*); trên mạch: lệnh "nilm", "learn" (Task 7),
+ * Cách thử : thuật toán thử trên PC (host_test.py: nilm_vec_*); trên mạch: lệnh "nilm", "learn",
  *            "stat" xem nilm_drop; so quyết định với python/nilm_eval.py board (Task 9) */
 #ifndef SVC_NILM_H
 #define SVC_NILM_H
@@ -56,7 +56,8 @@ typedef struct {
 /* Nhận hàng đợi qMeas (MeasFrame) và mutex NILM. Gọi 1 lần từ app_main trước khi RTOS chạy. */
 void svc_nilm_bind(osMessageQueueId_t q_meas, osMutexId_t mtx);
 
-/* Tập học rỗng, trạng thái chạy xóa. Gọi 1 lần trước khi RTOS chạy (Task 7 thêm nạp tập học từ flash). */
+/* Nạp tập học từ trang flash 62 (hỏng hay trắng thì rỗng, xem load trong status) rồi fit; xóa trạng thái chạy.
+ * Gọi 1 lần trước khi RTOS chạy. */
 void svc_nilm_init(void);
 
 /* Vòng lặp T_NILM: chờ khung, fit lại khi tập học đổi, hủy học quá hạn, Decimator → Nilm → vòng sự kiện */

@@ -7,8 +7,8 @@ Quy tắc và cách đọc: `docs/04_QuyTac_Firmware.md`.
 
 ```
 size_report: Debug/NILM_FW.elf
-  Flash:  59076 / 61440 B (96.2 %), kết thúc 0x0800E6C4 (vùng lưu trữ từ 0x0800F000)
-  RAM  :  18672 / 19456 B (96.0 %): .data 20, .bss 17624, ._user_heap_stack 1024
+  Flash:  55212 / 61440 B (89.9 %), kết thúc 0x0800D7AC (vùng lưu trữ từ 0x0800F000)
+  RAM  :  18888 / 19456 B (97.1 %): .data 20, .bss 17836, ._user_heap_stack 1028
 PASS
 ```
 
@@ -25,7 +25,7 @@ PASS
 | common | `crc16.h` | CRC-16/MODBUS (đa thức 0xA001 đảo, giá trị đầu 0xFFFF) | proto (khung UART), nv_record (bản ghi flash), dev_pzem (Modbus-RTU) | không có trạng thái; gọi được từ mọi task |
 | common | `fmt.h` | Ghi số và chuỗi vào bộ đệm có giới hạn, thay cho printf (không float, không cấp phát) | svc_cli (trả lời lệnh), svc_ui (chuỗi cho OLED) | không có trạng thái tĩnh; mỗi bên gọi giữ fmt_t của mình |
 | common | `meas_frame.h` | MeasFrame: một khung đo 20 ms, giao diện chung giữa nguồn đo (ADC/PZEM) và phần còn lại | svc_meas, svc_pzem ghi; svc_ui, svc_comm, svc_storage đọc | truyền bằng bản sao (hàng đợi hoặc hàm đọc có khóa), không chia con trỏ giữa task |
-| common | `nv_record.h` | Bản ghi flash có kiểm tra: magic 0x4E56 u16 \| type u8 \| len u8 \| seq u32 \| payload (đệm chẵn) \| crc16 | svc_storage (hiệu chuẩn bản A/B ở trang 60/61), về sau T_Storage (kWh, v2) | không có trạng thái tĩnh |
+| common | `nv_record.h` | Bản ghi flash có kiểm tra: magic 0x4E56 u16 \| type u8 \| len u8 \| seq u32 \| payload (đệm chẵn) \| crc16 | svc_storage (hiệu chuẩn bản A/B ở trang 60/61, tập học NILM ở trang 62), về sau T_Storage (kWh, v2) | không có trạng thái tĩnh |
 | common | `proto.h` | Khung nhị phân UART: A5 5A \| type \| len u16 LE \| seq u16 LE \| payload \| CRC16-MODBUS LE | svc_comm (T_Comm) gửi MEAS/CAPTURE/REPLAY_OUT, nhận REPLAY_IN | không có trạng thái tĩnh; mỗi bộ đọc là một proto_rx_t do bên gọi giữ |
 | bsp | `bsp_adc.h` | ADC1 (áp, PA0) + ADC2 (dòng, PA1) dual regular simultaneous, TIM3 TRGO 3.200 Hz, DMA vòng 2 × 64 cặp | svc_meas (start, half, callback); svc_cli lệnh "reg" (bsp_adc_read_regs, OWNER_ANY) | callback chạy trong ngắt DMA1_Channel1 (mức 5); nửa đệm được đọc trong lúc DMA ghi nửa kia |
 | bsp | `bsp_fault.h` | Nguyên nhân reset (RCC->CSR) và bản ghi lỗi nặng trong thanh ghi backup BKP DR1–DR10 | app_main (bsp_fault_init lúc khởi động, các móc lỗi của CubeMX/FreeRTOS), app_supervisor (task treo), HardFault_Handler, APP_ASSERT (qua app_assert_set_handler) | ghi BKP chỉ ngay trước reset; đọc 1 lần lúc khởi động |
@@ -56,7 +56,7 @@ PASS
 | services | `svc_meas.h` | Vòng lặp T_Measure: mỗi 20 ms xử lý 64 cặp mẫu ADC → MeasFrame; xử lý khung REPLAY_IN | T_Measure (task); ngắt DMA1_Channel1 (qua bsp_adc, chỉ đặt cờ); T_Comm (replay, set_stream); T_UI, T_Comm (latest, stats) | s_latest, s_latest_raw ghi/đọc trong taskENTER_CRITICAL; s_stats từng trường 32 bit đọc không khóa; trạng thái replay chỉ T_Comm dùng |
 | services | `svc_nilm.h` | Nhận dạng thiết bị: vòng lặp T_NILM (Decimator → Nilm), tập học, vòng sự kiện, ảnh chụp cho OLED | app_main (bind, init trước RTOS); T_NILM (svc_nilm_task); T_Comm (lệnh CLI, pop_event); T_UI (view); T_Storage (lock/train_locked/unlock khi ghi tập học, Task 7) | tập học, kNN, trạng thái Nilm, vòng sự kiện và số đếm nằm sau 1 mutex (kế thừa ưu tiên, app_main tạo tĩnh). Mọi hàm (trừ bind, init, task) khóa tối đa NILM_LOCK_MS rồi mở |
 | services | `svc_pzem.h` | Vòng lặp T_Pzem: mỗi PZEM_PERIOD_MS hỏi PZEM-004T qua USART3, đổi ra MeasFrame (src PZEM) | T_Pzem (task); ngắt USART3 (qua bsp_uart, chỉ đặt cờ); T_Comm (enable, latest, stats); T_UI (latest) | s_latest + s_t_ms ghi/đọc trong taskENTER_CRITICAL; s_enabled, s_stats đọc không khóa |
-| services | `svc_storage.h` | Lưu hiệu chuẩn vào flash nội (2 trang A/B ghi luân phiên), vòng lặp T_Storage | app_main_init (load_calib qua svc_calib_init, trước RTOS); T_Comm (request_save_calib); T_Storage (svc_storage_task) | q_storage (app_main tạo); s_seq, s_next_slot chỉ T_Storage ghi sau khi RTOS chạy; s_stats đọc không khóa (từng trường 32 bit) |
+| services | `svc_storage.h` | Lưu hiệu chuẩn (2 trang A/B ghi luân phiên) và tập học NILM (trang 62) vào flash nội; T_Storage | app_main_init (load_calib qua svc_calib_init, load_nilm qua svc_nilm_init, trước RTOS); T_Comm (request_save_calib, request_save_nilm); T_Storage (svc_storage_task) | q_storage (app_main tạo); s_seq, s_next_slot chỉ T_Storage ghi sau khi RTOS chạy; s_stats đọc không khóa (từng trường 32 bit); bộ đệm 214 B dùng chung cho đọc/ghi tập học (trước RTOS: load_nilm; sau đó chỉ T_Storage). Ghi tập học giữ mutex NILM suốt lúc xóa + ghi (T_NILM bỏ vài khung) |
 | services | `svc_ui.h` | Vòng lặp T_UI: vẽ OLED mỗi UI_PERIOD_MS, nút Chọn đổi trang (TONG → CHAN DOAN → HE THONG) | T_UI (task); ngắt EXTI15_10 (qua bsp_io, chỉ đặt cờ); T_Comm (stats) | chỉ đọc số liệu service qua các hàm …_latest, …_stats; s_stats từng trường 32 bit đọc không khóa |
 | app | `app_main.h` | Điểm nối duy nhất giữa code CubeMX (Core/) và code nhóm (App/) | main.c (USER CODE 2, Error_Handler_Debug), freertos.c (RTOS_THREADS, StartDefaultTask, USER CODE 4/5), FreeRTOSConfig.h (configASSERT, USER CODE 1 — khai báo lại nguyên mẫu, xem ghi chú dưới) | không |
 | app | `app_supervisor.h` | Vòng lặp T_Super: kiểm nhịp sống các task, nạp watchdog, nháy LED | T_Super (task, ưu tiên cao nhất trong các task App/) | alive (bit theo mã task, ghi nguyên tử); s_seen chỉ T_Super dùng |
@@ -194,7 +194,7 @@ Hàm public:
 
 - **Lớp:** common
 - **Vào/Ra:** payload ↔ bản ghi nhị phân little-endian; CRC16-MODBUS tính từ magic tới hết phần đệm
-- **Gọi từ:** svc_storage (hiệu chuẩn bản A/B ở trang 60/61), về sau T_Storage (kWh, v2)
+- **Gọi từ:** svc_storage (hiệu chuẩn bản A/B ở trang 60/61, tập học NILM ở trang 62), về sau T_Storage (kWh, v2)
 - **Dùng chung:** không có trạng thái tĩnh
 - **Lỗi:** toàn 0xFF → APP_ERR_EMPTY; sai magic hoặc CRC → APP_ERR_CRC; sai kiểu, sai độ dài, chỗ chứa thiếu → APP_ERR_PARAM
 - **Hằng số:** NV_RECORD_MAGIC, NV_RECORD_HDR_LEN, NV_TYPE_*
@@ -710,12 +710,12 @@ Hàm public:
 - **Dùng chung:** tập học, kNN, trạng thái Nilm, vòng sự kiện và số đếm nằm sau 1 mutex (kế thừa ưu tiên, app_main tạo tĩnh). Mọi hàm (trừ bind, init, task) khóa tối đa NILM_LOCK_MS rồi mở
 - **Lỗi:** khóa quá hạn → APP_ERR_TIMEOUT (T_NILM: lock_timeouts++, bỏ khung, Decimator tự gom lại); vòng sự kiện đầy → bỏ sự kiện cũ nhất, ev_lost++; học không có sự kiện BẬT trong NILM_LEARN_TIMEOUT_MS → hủy, learn_timeouts++
 - **Hằng số:** NILM_QUEUE_DEPTH, NILM_WAIT_MS, NILM_LOCK_MS, NILM_LEARN_TIMEOUT_MS, NILM_EV_RING, NILM_VIEW_RUN (app_config.h); PROTO_NILM_* (proto.h)
-- **Cách thử:** thuật toán thử trên PC (host_test.py: nilm_vec_*); trên mạch: lệnh "nilm", "learn" (Task 7), "stat" xem nilm_drop; so quyết định với python/nilm_eval.py board (Task 9)
+- **Cách thử:** thuật toán thử trên PC (host_test.py: nilm_vec_*); trên mạch: lệnh "nilm", "learn", "stat" xem nilm_drop; so quyết định với python/nilm_eval.py board (Task 9)
 
 Hàm public:
 
 - `void svc_nilm_bind(osMessageQueueId_t q_meas, osMutexId_t mtx);` — Nhận hàng đợi qMeas (MeasFrame) và mutex NILM. Gọi 1 lần từ app_main trước khi RTOS chạy.
-- `void svc_nilm_init(void);` — Tập học rỗng, trạng thái chạy xóa. Gọi 1 lần trước khi RTOS chạy (Task 7 thêm nạp tập học từ flash).
+- `void svc_nilm_init(void);` — Nạp tập học từ trang flash 62 (hỏng hay trắng thì rỗng, xem load trong status) rồi fit; xóa trạng thái chạy. Gọi 1 lần trước khi RTOS chạy.
 - `void svc_nilm_task(void *arg);` — Vòng lặp T_NILM: chờ khung, fit lại khi tập học đổi, hủy học quá hạn, Decimator → Nilm → vòng sự kiện
 - `APP_MUST_CHECK app_err_t svc_nilm_add(const char *name, const int32_t x[3]);` — Thêm 1 mẫu học x = (|ΔP| 0,1 W, |ΔQ| 0,1 var, |Δh3| mA) cho lớp name; T_NILM fit lại ở khung kế tiếp. Lỗi của nilm_train_add (PARAM/RANGE/FULL) hoặc APP_ERR_TIMEOUT.
 - `APP_MUST_CHECK app_err_t svc_nilm_clear(void);` — Xóa tập học và trạng thái chạy (chưa ghi flash)
@@ -748,21 +748,23 @@ Hàm public:
 - `void svc_pzem_stats(svc_pzem_stats_t *st);` — Chép bộ đếm
 - `void svc_pzem_task(void *arg);` — Thân task T_Pzem
 
-### `App/services/svc_storage.h` — Lưu hiệu chuẩn vào flash nội (2 trang A/B ghi luân phiên), vòng lặp T_Storage
+### `App/services/svc_storage.h` — Lưu hiệu chuẩn (2 trang A/B ghi luân phiên) và tập học NILM (trang 62) vào flash nội; T_Storage
 
 - **Lớp:** services
-- **Vào/Ra:** vào yêu cầu ghi qua hàng đợi q_storage; ra bản ghi nv_record ở NV_CAL_A_ADDR / NV_CAL_B_ADDR
-- **Gọi từ:** app_main_init (load_calib qua svc_calib_init, trước RTOS); T_Comm (request_save_calib); T_Storage (svc_storage_task)
-- **Dùng chung:** q_storage (app_main tạo); s_seq, s_next_slot chỉ T_Storage ghi sau khi RTOS chạy; s_stats đọc không khóa (từng trường 32 bit)
+- **Vào/Ra:** vào yêu cầu ghi qua hàng đợi q_storage; ra bản ghi nv_record ở NV_CAL_A_ADDR / NV_CAL_B_ADDR, và 3 bản ghi 214 B (đoạn 204 B của nilm_train_t 612 B, cùng seq) ở NV_NILM_ADDR + 0 / 214 / 428
+- **Gọi từ:** app_main_init (load_calib qua svc_calib_init, load_nilm qua svc_nilm_init, trước RTOS); T_Comm (request_save_calib, request_save_nilm); T_Storage (svc_storage_task)
+- **Dùng chung:** q_storage (app_main tạo); s_seq, s_next_slot chỉ T_Storage ghi sau khi RTOS chạy; s_stats đọc không khóa (từng trường 32 bit); bộ đệm 214 B dùng chung cho đọc/ghi tập học (trước RTOS: load_nilm; sau đó chỉ T_Storage). Ghi tập học giữ mutex NILM suốt lúc xóa + ghi (T_NILM bỏ vài khung)
 - **Lỗi:** hàng đợi đầy → APP_ERR_FULL; xóa/ghi/kiểm lại hỏng → s_stats.errors++, giữ trang cũ còn tốt. Xóa 1 trang dừng CPU 20–40 ms (F3): T_Measure mất 1–2 khung, đếm ở "ovr"
-- **Hằng số:** NV_CAL_A_ADDR, NV_CAL_B_ADDR, NV_TYPE_CALIB, STORAGE_QUEUE_DEPTH
-- **Cách thử:** "cal set …" → "cal save" → reset → "cal"; "stat" xem st_save/st_err
+- **Hằng số:** NV_CAL_A_ADDR, NV_CAL_B_ADDR, NV_NILM_ADDR, NV_TYPE_CALIB, NV_TYPE_NILM0..2, NILM_TRAIN_CHUNK, NILM_SAVE_LOCK_MS, STORAGE_QUEUE_DEPTH
+- **Cách thử:** "cal set …" → "cal save" → reset → "cal"; "nilm save" → reset → "nilm" (crc, load=OK); "stat" xem st_save/st_err. Trang 62 chỉ 1 bản: mất điện lúc ghi thì lần khởi động sau load=CRC, tập học rỗng, nạp lại từ PC (python/nilm_eval.py upload)
 
 Hàm public:
 
 - `void svc_storage_bind(osMessageQueueId_t q_storage);` — Nhận hàng đợi yêu cầu (phần tử 1 B). Gọi 1 lần từ app_main trước khi RTOS chạy.
 - `APP_MUST_CHECK app_err_t svc_storage_load_calib(dsp_calib_t *c);` — Đọc 2 trang A/B, chọn bản hợp lệ có seq lớn hơn. APP_ERR_EMPTY nếu chưa từng lưu, APP_ERR_CRC nếu hỏng.
 - `APP_MUST_CHECK app_err_t svc_storage_request_save_calib(void);` — Xếp yêu cầu ghi hiệu chuẩn đang dùng; T_Storage ghi sau đó. APP_ERR_FULL nếu hàng đợi đầy.
+- `APP_MUST_CHECK app_err_t svc_storage_load_nilm(nilm_train_t *t);` — Đọc tập học ở trang 62 (trước RTOS). Hỏng thì t bị xóa rỗng: APP_ERR_EMPTY nếu cả 3 bản ghi trắng, APP_ERR_CRC nếu có bản hỏng, khác seq hoặc nilm_train_valid từ chối.
+- `APP_MUST_CHECK app_err_t svc_storage_request_save_nilm(void);` — Xếp yêu cầu ghi tập học NILM; T_Storage ghi sau đó. APP_ERR_FULL nếu hàng đợi đầy.
 - `void svc_storage_stats(svc_storage_stats_t *st);` — Chép bộ đếm
 - `void svc_storage_task(void *arg);` — Thân task T_Storage
 
@@ -857,7 +859,8 @@ Tổng ngăn xếp task: 4608 B.
 | `NV_AREA_START_ADDR` | `0x0800F000U` |  |
 | `NV_AREA_END_ADDR` | `0x08010000U` |  |
 | `NV_CAL_A_ADDR` | `0x0800F000U` | trang 60: hiệu chuẩn bản A |
-| `NV_CAL_B_ADDR` | `0x0800F400U` | trang 61: hiệu chuẩn bản B; trang 62–63 để dành cho v2 |
+| `NV_CAL_B_ADDR` | `0x0800F400U` | trang 61: hiệu chuẩn bản B |
+| `NV_NILM_ADDR` | `0x0800F800U` | trang 62: tập học NILM (3 bản ghi 214 B); trang 63 để dành (nhật ký kWh) |
 | `COMM_BAUD_DEFAULT` | `115200U` |  |
 | `COMM_BAUD_MIN` | `9600U` | dải lệnh "baud" (bsp_uart_pc_set_baud kiểm cùng dải) |
 | `COMM_BAUD_MAX` | `921600U` |  |
@@ -903,6 +906,8 @@ Tổng ngăn xếp task: 4608 B.
 | `NILM_LEARN_TIMEOUT_MS` | `60000U` | lệnh learn: không có sự kiện BẬT trong 60 s thì hủy |
 | `NILM_EV_RING` | `4U` | vòng sự kiện chờ T_Comm gửi PC (đầy thì bỏ cũ nhất) |
 | `NILM_VIEW_RUN` | `4U` | số thiết bị đang chạy chép cho trang OLED |
+| `NILM_TRAIN_CHUNK` | `204U` | tập học 612 B lưu thành 3 bản ghi nv_record, mỗi bản 204 B payload |
+| `NILM_SAVE_LOCK_MS` | `500U` | T_Storage chờ mutex NILM tối đa chừng này khi ghi tập học |
 | `PZEM_ADDR_DEFAULT` | `0xF8U` | địa chỉ chung của PZEM (Modbus) |
 | `PZEM_BAUD` | `9600U` |  |
 

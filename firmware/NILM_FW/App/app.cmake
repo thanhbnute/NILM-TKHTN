@@ -2,15 +2,17 @@
 #
 # CMakeLists.txt gốc include file này bằng ĐÚNG MỘT DÒNG, đặt sau add_executable() và TRƯỚC
 # add_subdirectory(cmake/stm32cubemx). Thư mục con nhận bản sao biến và tùy chọn biên dịch tại lúc
-# add_subdirectory, nên -Og và -fmacro-prefix-map ở dưới áp cho cả HAL và FreeRTOS.
+# add_subdirectory, nên -Os và -fmacro-prefix-map ở dưới áp cho cả HAL và FreeRTOS.
 #
 # Thêm file .c mới: ghi vào danh sách của lớp tương ứng (liệt kê tường minh, không glob, để file đặt
 # nhầm chỗ không âm thầm được biên dịch).
 #
 # Cờ cảnh báo theo docs/04 mục 7 (quy tắc G1). Code CubeMX (Core/, Drivers/, Middlewares/) giữ cờ của CubeMX.
 
-# Debug dùng -Og thay cho -O0 của file toolchain: image nhỏ hơn, vẫn gỡ lỗi được, -Wstack-usage đo sát thực tế.
-set(CMAKE_C_FLAGS_DEBUG "-Og -g3")
+# Debug dùng -Os -g3 thay cho -O0 của file toolchain: image bằng bản Release (14/12/2026: -Og ra 61.648 B, đè trang
+# flash 60; -Os ra 55.212 B), vẫn có thông tin gỡ lỗi, -Wstack-usage đo đúng bản nạp. Đổi lại: bước từng dòng
+# trong debugger hay nhảy, một số biến cục bộ báo "optimized out" (người dùng duyệt 14/12/2026).
+set(CMAKE_C_FLAGS_DEBUG "-Os -g3")
 # __FILE__ (configASSERT) thành đường dẫn tương đối: chuỗi ngắn hơn, không phụ thuộc thư mục máy build.
 # add_compile_options chỉ áp cho target tạo SAU dòng này, nên target chính (tạo trước) phải thêm riêng.
 add_compile_options(-fmacro-prefix-map=${CMAKE_SOURCE_DIR}/=)
