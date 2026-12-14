@@ -6,9 +6,9 @@ Quy tắc và cách đọc: `docs/04_QuyTac_Firmware.md`.
 ## 1. Kích thước build gần nhất
 
 ```
-size_report: Release/NILM_FW.elf
-  Flash:  47188 / 57344 B (82.3 %), kết thúc 0x0800B854 (vùng lưu trữ từ 0x0800F000)
-  RAM  :  16112 / 16384 B (98.3 %): .data 20, .bss 15060, ._user_heap_stack 1028
+size_report: Debug/NILM_FW.elf
+  Flash:  52172 / 57344 B (91.0 %), kết thúc 0x0800CBCC (vùng lưu trữ từ 0x0800F000)
+  RAM  :  16120 / 16384 B (98.4 %): .data 20, .bss 15072, ._user_heap_stack 1024
 PASS
 ```
 
@@ -42,6 +42,7 @@ PASS
 | dsp | `dsp_isqrt.h` | Căn bậc hai nguyên của số 64 bit (lấy phần nguyên, không dùng float) | dsp_power (RMS), dsp_frame (biên độ hài) | không có trạng thái |
 | dsp | `dsp_offset.h` | Ước lượng mức một chiều (VMID) của một kênh ADC bằng IIR trên trung bình mỗi khung | dsp_frame (mỗi kênh một dsp_offset_t) | trạng thái nằm trong dsp_offset_t do bên gọi giữ |
 | dsp | `dsp_power.h` | Cộng dồn ΣV², ΣI², ΣV·I, ΣV(trễ 90°)·I trên một khung và bù pha PHASECAL | dsp_frame | trạng thái nằm trong dsp_power_acc_t do bên gọi giữ |
+| nilm | `nilm_dec.h` | Decimator: 5 MeasFrame VALID liên tiếp → 1 mẫu 10 Hz (Q đã hiệu chỉnh theo tần số) | nilm_core (và test); bản Python: Decimator trong python/nilm_ref.py | trạng thái nằm trong nilm_dec_t do bên gọi giữ |
 | devices | `dev_pzem.h` | Giao thức Modbus-RTU của PZEM-004T v3: tạo gói hỏi 10 thanh ghi, giải gói trả lời 25 B | svc_pzem (T_Pzem, mỗi PZEM_PERIOD_MS) | không có trạng thái |
 | devices | `dev_ssd1306.h` | OLED SSD1306 128×64 qua I2C (địa chỉ 0x3C): bộ đệm khung 1 KB trong RAM, vẽ chữ, gửi cả khung | svc_ui (T_UI, mỗi UI_PERIOD_MS) | bộ đệm khung của riêng T_UI; không gọi từ task khác |
 | services | `svc_calib.h` | Hằng số hiệu chuẩn đang dùng (bản trong RAM), nạp từ flash lúc khởi động | app_main_init (init, trước RTOS); T_Measure (get mỗi khung); T_Comm (get/set); T_Storage (get khi ghi) | s_cal (12 B) đọc/ghi trong vùng găng taskENTER_CRITICAL (sau khi RTOS chạy) |
@@ -64,7 +65,7 @@ PASS
 - **Gọi từ:** mọi lớp
 - **Dùng chung:** chỉ đọc lúc biên dịch
 - **Lỗi:** static assert ở cuối file chặn cấu hình sai (ví dụ khung không đủ 1 chu kỳ 50 Hz)
-- **Hằng số:** MEAS_*, TASK chu kỳ *_PERIOD_MS, NV_*, COMM_*, CLI_*, PZEM_*
+- **Hằng số:** MEAS_*, TASK chu kỳ *_PERIOD_MS, NV_*, COMM_*, CLI_*, PZEM_*, NILM_*
 - **Cách thử:** build.py (biên dịch); đổi một hằng số thì chạy lại host_test.py và build.py
 
 ### `App/config/app_tasks.h` — Bảng task duy nhất: tên, hàm vào, ưu tiên, ngăn xếp (X-macro)
@@ -483,6 +484,22 @@ Hàm public:
 - `void dsp_power_result(const dsp_power_acc_t *a, dsp_power_res_t *r);` — Tính RMS, P, Q của các mẫu đã cộng
 - `int32_t dsp_power_phase_interp(int32_t v_prev, int32_t v_now, int16_t k_q14);` — PHASECAL kiểu EmonLib: v' = v_prev + k·(v_now − v_prev), k Q14 trong [0; 2): 0 = trễ 1 mẫu, 16384 = giữ nguyên, > 16384 = ngoại suy, làm sớm áp tới gần 1 mẫu (5,6° ở 50 Hz). Pha thêm vào áp: atan2(−(1−k)·sin ω, k + (1−k)·cos ω), ω = 2π·50/3200; biên độ |k + (1−k)·e^(−jω)|.
 
+### `App/nilm/nilm_dec.h` — Decimator: 5 MeasFrame VALID liên tiếp → 1 mẫu 10 Hz (Q đã hiệu chỉnh theo tần số)
+
+- **Lớp:** nilm
+- **Vào/Ra:** MeasFrame 50/s → nilm_sample_t 10/s (trung bình 5 khung, chia làm tròn về 0 như cdiv của Python)
+- **Gọi từ:** nilm_core (và test); bản Python: Decimator trong python/nilm_ref.py
+- **Dùng chung:** trạng thái nằm trong nilm_dec_t do bên gọi giữ
+- **Lỗi:** khung không VALID hoặc seq nhảy cóc → bỏ phần đang gom, gom lại từ đầu (không ra mẫu sai)
+- **Hằng số:** NILM_DEC_N, NILM_Q_FCORR_K, NILM_F_NOM_CHZ, NILM_F_MIN_CHZ, NILM_F_MAX_CHZ (app_config.h)
+- **Cách thử:** test_nilm.c (nilm_dec_qfix), test_nilm_vectors.c (nilm_vec_dec: khớp từng bit với Python)
+
+Hàm public:
+
+- `void nilm_dec_init(nilm_dec_t *d);` — Xóa trạng thái: chưa có khung nào
+- `bool nilm_dec_push(nilm_dec_t *d, const MeasFrame *m, nilm_sample_t *out);` — Nhận một khung; true khi vừa đủ NILM_DEC_N khung VALID liên tiếp, lúc đó *out là mẫu 10 Hz
+- `int32_t nilm_dec_qfix(int32_t p_dW, int32_t q_dvar, uint16_t f_cHz);` — Q bỏ sai số do trễ 16 mẫu khác 90° khi f ≠ 50 Hz: q + p·(f − 5000)·329 / 2^20 (làm tròn về 0); f ngoài NILM_F_MIN_CHZ…NILM_F_MAX_CHZ thì trả nguyên q. Kết quả bão hòa trong dải int32.
+
 ### `App/devices/dev_pzem.h` — Giao thức Modbus-RTU của PZEM-004T v3: tạo gói hỏi 10 thanh ghi, giải gói trả lời 25 B
 
 - **Lớp:** devices (C thuần, không gọi bsp: svc_pzem lo gửi/nhận qua bsp_uart_pzem_*)
@@ -752,6 +769,30 @@ Tổng ngăn xếp task: 3840 B.
 | `MEAS_WAIT_MS` | `100U` | T_Measure chờ ngắt DMA quá hạn này thì đếm 1 lần "timeout" |
 | `COMM_RX_TIMEOUT_MS` | `50U` | khung nhị phân dở dang quá hạn này thì bỏ |
 | `CLI_LINE_MAX` | `64U` | dòng lệnh dài nhất (không kể ký tự kết thúc) |
+| `NILM_DEC_N` | `5U` | 5 khung 20 ms → 1 mẫu 10 Hz |
+| `NILM_WIN_N` | `10U` | cửa sổ trung vị 1 s |
+| `NILM_EV_TRIG_DW` | `150` | \|P − trung vị trước\| > 15 W → QUÁ_ĐỘ |
+| `NILM_EV_MIN_DW` | `200` | \|ΔP\| ≥ 20 W mới là sự kiện |
+| `NILM_EV_STABLE_RANGE_DW` | `100` | max − min của P trong 1 s ≤ 10 W → đã ổn định |
+| `NILM_EV_TIMEOUT_N` | `50U` | QUÁ_ĐỘ quá 5 s → xác nhận, settled = false |
+| `NILM_EV_TRIG_H3` | `20` | \|h3 − trung vị trước\| > 20 mA → QUÁ_ĐỘ (sạc laptop: P < 20 W) |
+| `NILM_EV_MIN_H3` | `25` | \|Δh3\| ≥ 25 mA cũng là sự kiện |
+| `NILM_OFF_RES_H3` | `20` | nguồn xung còn chạy nếu h3 sau > nền + thiết bị khác + 20 mA |
+| `NILM_BASE_DRIFT_DW` | `50` | nền chỉ trôi chậm: lệch nền ≤ 5 W … |
+| `NILM_BASE_DRIFT_H3` | `10` | … và ≤ 10 mA h3 mới cập nhật vào nền |
+| `NILM_KNN_K` | `3U` | số láng giềng bỏ phiếu |
+| `NILM_Z_SCALE` | `256` | z-score nhân 256 (giữ số nguyên) |
+| `NILM_REJECT_MULT` | `3` | ngưỡng loại bỏ = 3 × khoảng cách TB trong cùng lớp |
+| `NILM_TRACK_N` | `200U` | 20 s sau khi bật: bám mức P/Q/h3 của thiết bị vừa bật |
+| `NILM_SMPS_P_PER_H3` | `16` | \|ΔP\| (dW) ≤ 16·\|Δh3\| (mA) → nguồn xung, công suất đổi theo tải |
+| `NILM_Q_FCORR_K` | `329` | π/10000 · 2^20: bỏ sai số Q do trễ 16 mẫu khác 90° khi f ≠ 50 Hz |
+| `NILM_F_NOM_CHZ` | `5000` | 50,00 Hz danh định (không chỉnh) |
+| `NILM_F_MIN_CHZ` | `4800` | ngoài 48–52 Hz: f không hợp lệ, không hiệu chỉnh Q |
+| `NILM_F_MAX_CHZ` | `5200` |  |
+| `NILM_FEAT_MAX` | `65535` | đặc trưng \|ΔP\|, \|ΔQ\|, \|Δh3\| kẹp ở đây (lưu u16) |
+| `NILM_TRAIN_MAX` | `64U` | tập học tối đa 64 mẫu … |
+| `NILM_CLASS_MAX` | `8U` | … 8 lớp … |
+| `NILM_NAME_LEN` | `12U` | … tên ≤ 11 ký tự [a-z0-9_] + '\0' |
 | `PZEM_ADDR_DEFAULT` | `0xF8U` | địa chỉ chung của PZEM (Modbus) |
 | `PZEM_BAUD` | `9600U` |  |
 

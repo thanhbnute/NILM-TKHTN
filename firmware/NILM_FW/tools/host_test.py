@@ -2,9 +2,11 @@
 
   py -3.11 -I firmware/NILM_FW/tools/host_test.py
 
-Phần được thử: App/common, App/dsp, App/devices (dev_ssd1306 với bsp_i2c giả, dev_pzem), font third_party.
+Phần được thử: App/common, App/dsp, App/nilm, App/devices (dev_ssd1306 với bsp_i2c giả, dev_pzem), font third_party.
 Các bước:
   1. Nếu có python/dsp_ref.py: sinh build/host/dsp_vectors.txt (vector so khớp từng bit, Task 4).
+     Nếu có python/nilm_eval.py và data/raw/2026-12-14/nhan.csv: sinh build/host/nilm_vectors.txt (~5 s,
+     tự kiểm lại bằng nilm_ref.py) cho test_nilm_vectors.c.
   2. Quét tests/host/test_*.c lấy các dòng TEST(tên) → sinh build/host/test_list.inc cho test_main.c.
   3. gcc -Wall -Wextra -Werror -Wconversion -Wsign-conversion -fsanitize=undefined (bẫy, không cần thư viện).
   4. Chạy build/host/host_test.exe trong build/host. Kỳ vọng: dòng cuối "ALL PASS", mã thoát 0.
@@ -28,9 +30,9 @@ OUT = FW / "build" / "host"
 FLAGS = ["-std=gnu11", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-Wconversion", "-Wsign-conversion",
          "-Wshadow", "-Wno-unused-function", "-fsanitize=undefined", "-fsanitize-undefined-trap-on-error",
          "-DHOST_TEST"]
-INCLUDES = ["config", "common", "dsp", "devices", "bsp", "third_party/ssd1306_fonts"]
-# Nguồn App/ đem thử: mọi .c của common, dsp; hai driver thiết bị; font.
-APP_SOURCES = ["common/*.c", "dsp/*.c", "devices/dev_ssd1306.c", "devices/dev_pzem.c",
+INCLUDES = ["config", "common", "dsp", "nilm", "devices", "bsp", "third_party/ssd1306_fonts"]
+# Nguồn App/ đem thử: mọi .c của common, dsp, nilm; hai driver thiết bị; font.
+APP_SOURCES = ["common/*.c", "dsp/*.c", "nilm/*.c", "devices/dev_ssd1306.c", "devices/dev_pzem.c",
                "third_party/ssd1306_fonts/ssd1306_fonts.c"]
 TEST_RE = re.compile(r"^TEST\((\w+)\)", re.M)
 
@@ -66,6 +68,14 @@ def main() -> int:
         r = subprocess.run([sys.executable, "-I", str(ref), "--vectors", str(OUT / "dsp_vectors.txt")])
         if r.returncode != 0:
             print("host_test: dsp_ref.py --vectors lỗi")
+            return 1
+    nilm_eval = ROOT / "python" / "nilm_eval.py"
+    nilm_data = ROOT / "data" / "raw" / "2026-12-14"
+    if nilm_eval.is_file() and (nilm_data / "nhan.csv").is_file():
+        r = subprocess.run([sys.executable, "-I", str(nilm_eval), "vectors", str(nilm_data),
+                            str(OUT / "nilm_vectors.txt")])
+        if r.returncode != 0:
+            print("host_test: nilm_eval.py vectors lỗi")
             return 1
     srcs: list[Path] = []
     for pat in APP_SOURCES:
