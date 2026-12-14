@@ -43,6 +43,7 @@ PASS
 | dsp | `dsp_offset.h` | Ước lượng mức một chiều (VMID) của một kênh ADC bằng IIR trên trung bình mỗi khung | dsp_frame (mỗi kênh một dsp_offset_t) | trạng thái nằm trong dsp_offset_t do bên gọi giữ |
 | dsp | `dsp_power.h` | Cộng dồn ΣV², ΣI², ΣV·I, ΣV(trễ 90°)·I trên một khung và bù pha PHASECAL | dsp_frame | trạng thái nằm trong dsp_power_acc_t do bên gọi giữ |
 | nilm | `nilm_dec.h` | Decimator: 5 MeasFrame VALID liên tiếp → 1 mẫu 10 Hz (Q đã hiệu chỉnh theo tần số) | nilm_core (và test); bản Python: Decimator trong python/nilm_ref.py | trạng thái nằm trong nilm_dec_t do bên gọi giữ |
+| nilm | `nilm_det.h` | Phát hiện sự kiện bật/tắt: so trung vị 1 s trước QUÁ_ĐỘ với trung vị 1 s khi đã ổn định | nilm_core (và test); bản Python: Detector trong python/nilm_ref.py (FSM docs/00 B3.2) | trạng thái nằm trong nilm_det_t do bên gọi giữ |
 | devices | `dev_pzem.h` | Giao thức Modbus-RTU của PZEM-004T v3: tạo gói hỏi 10 thanh ghi, giải gói trả lời 25 B | svc_pzem (T_Pzem, mỗi PZEM_PERIOD_MS) | không có trạng thái |
 | devices | `dev_ssd1306.h` | OLED SSD1306 128×64 qua I2C (địa chỉ 0x3C): bộ đệm khung 1 KB trong RAM, vẽ chữ, gửi cả khung | svc_ui (T_UI, mỗi UI_PERIOD_MS) | bộ đệm khung của riêng T_UI; không gọi từ task khác |
 | services | `svc_calib.h` | Hằng số hiệu chuẩn đang dùng (bản trong RAM), nạp từ flash lúc khởi động | app_main_init (init, trước RTOS); T_Measure (get mỗi khung); T_Comm (get/set); T_Storage (get khi ghi) | s_cal (12 B) đọc/ghi trong vùng găng taskENTER_CRITICAL (sau khi RTOS chạy) |
@@ -499,6 +500,22 @@ Hàm public:
 - `void nilm_dec_init(nilm_dec_t *d);` — Xóa trạng thái: chưa có khung nào
 - `bool nilm_dec_push(nilm_dec_t *d, const MeasFrame *m, nilm_sample_t *out);` — Nhận một khung; true khi vừa đủ NILM_DEC_N khung VALID liên tiếp, lúc đó *out là mẫu 10 Hz
 - `int32_t nilm_dec_qfix(int32_t p_dW, int32_t q_dvar, uint16_t f_cHz);` — Q bỏ sai số do trễ 16 mẫu khác 90° khi f ≠ 50 Hz: q + p·(f − 5000)·329 / 2^20 (làm tròn về 0); f ngoài NILM_F_MIN_CHZ…NILM_F_MAX_CHZ thì trả nguyên q. Kết quả bão hòa trong dải int32.
+
+### `App/nilm/nilm_det.h` — Phát hiện sự kiện bật/tắt: so trung vị 1 s trước QUÁ_ĐỘ với trung vị 1 s khi đã ổn định
+
+- **Lớp:** nilm
+- **Vào/Ra:** mẫu 10 Hz (nilm_sample_t) → sự kiện (ΔP, ΔQ, Δh3, thời điểm bước nhảy, dòng đỉnh, đã ổn định hay hết giờ)
+- **Gọi từ:** nilm_core (và test); bản Python: Detector trong python/nilm_ref.py (FSM docs/00 B3.2)
+- **Dùng chung:** trạng thái nằm trong nilm_det_t do bên gọi giữ
+- **Lỗi:** không có (QUÁ_ĐỘ quá NILM_EV_TIMEOUT_N mẫu thì xác nhận với settled = false)
+- **Hằng số:** NILM_WIN_N, NILM_EV_TRIG_DW, NILM_EV_TRIG_H3, NILM_EV_STABLE_RANGE_DW, NILM_EV_TIMEOUT_N, NILM_EV_MIN_DW, NILM_EV_MIN_H3 (app_config.h)
+- **Cách thử:** test_nilm.c (nilm_det_*); khớp từng bit với Python qua vector b/s/e (nilm_vec_nilm)
+
+Hàm public:
+
+- `void nilm_det_init(nilm_det_t *d);` — Xóa trạng thái: ỔN_ĐỊNH, chưa có lịch sử, before = after = 0
+- `bool nilm_det_push(nilm_det_t *d, const nilm_sample_t *s, nilm_event_t *ev);` — Nhận một mẫu 10 Hz; true khi vừa xác nhận một sự kiện (|ΔP| ≥ NILM_EV_MIN_DW hoặc |Δh3| ≥ NILM_EV_MIN_H3), lúc đó *ev hợp lệ
+- `bool nilm_det_level(const nilm_det_t *d, nilm_lvl_t *lvl);` — Trung vị (P, Q, h3) hiện tại; false khi đang QUÁ_ĐỘ hoặc chưa đủ 1 s lịch sử
 
 ### `App/devices/dev_pzem.h` — Giao thức Modbus-RTU của PZEM-004T v3: tạo gói hỏi 10 thanh ghi, giải gói trả lời 25 B
 
