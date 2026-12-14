@@ -90,10 +90,11 @@ class TestUsage(unittest.TestCase):
     def test_clean_image_passes(self):
         self.assertEqual(sr.check(secs(), sr.parse_symbols(NM)), [])
 
-    def test_flash_over_56k_fails(self):
-        big = OBJDUMP.replace("1 .text         00004278", "1 .text         0000e000")
+    def test_flash_over_60k_fails(self):
+        # giới hạn nâng 14/12/2026 (NILM v2, người dùng duyệt): 60 KB = 61440 B
+        big = OBJDUMP.replace("1 .text         00004278", "1 .text         0000f000")
         probs = sr.check(secs(big), set())
-        self.assertTrue(any(p.startswith("C4") and "57344" in p for p in probs), probs)
+        self.assertTrue(any(p.startswith("C4") and "61440" in p for p in probs), probs)
 
     def test_section_in_storage_pages_fails(self):
         extra = OBJDUMP + (" 15 .calib        00000010  0800f000  0800f000  00007000  2**2\n"
@@ -101,10 +102,11 @@ class TestUsage(unittest.TestCase):
         probs = sr.check(secs(extra), set())
         self.assertTrue(any(p.startswith("C4") and "0x0800F000" in p for p in probs), probs)
 
-    def test_ram_over_16k_fails(self):
-        big = OBJDUMP.replace("11 .bss          00001020", "11 .bss          00004000")
+    def test_ram_over_19k_fails(self):
+        # giới hạn nâng 14/12/2026 (NILM v2, người dùng duyệt): 19 KB = 19456 B
+        big = OBJDUMP.replace("11 .bss          00001020", "11 .bss          00004c00")
         probs = sr.check(secs(big), set())
-        self.assertTrue(any(p.startswith("C4") and "16384" in p for p in probs), probs)
+        self.assertTrue(any(p.startswith("C4") and "19456" in p for p in probs), probs)
 
 
 class TestSymbols(unittest.TestCase):

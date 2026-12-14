@@ -24,8 +24,11 @@ void nilm_knn_feat(int32_t dp, int32_t dq, int32_t dh3, int32_t x[3])
 void nilm_knn_z(const nilm_knn_t *k, const int32_t x[3], int32_t z[3])
 {
     for (uint32_t j = 0; j < 3U; j++) {
-        /* chia int64 làm tròn về 0, như cdiv của Python */
-        z[j] = (int32_t)(((int64_t)x[j] - k->mean[j]) * NILM_Z_SCALE / k->std[j]);
+        /* x kẹp về 0…65535 (người gọi luôn truyền trong dải; kẹp để không bao giờ tràn), mean cũng trong dải đó:
+         * |x − mean| · 256 ≤ 1,68·10^7 vừa int32 → chia 32 bit bằng lệnh SDIV (chia int64 là hàm thư viện ~100 chu kỳ,
+         * fit 64 mẫu gọi ~12 nghìn lần). Chia của C làm tròn về 0, như cdiv của Python. */
+        const int32_t v = x[j] < 0 ? 0 : (x[j] > NILM_FEAT_MAX ? NILM_FEAT_MAX : x[j]);
+        z[j] = (v - k->mean[j]) * NILM_Z_SCALE / k->std[j];
     }
 }
 

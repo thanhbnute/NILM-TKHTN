@@ -20,6 +20,7 @@
 #define FLAGS_ERR  0x80000000U   /* bit cao của giá trị trả về osThreadFlagsWait = mã lỗi */
 
 static osMessageQueueId_t s_q;
+static osMessageQueueId_t s_q_meas;    /* mọi khung → T_NILM */
 static osThreadId_t s_tid;
 static volatile uint8_t s_last_half;   /* nửa vừa xong gần nhất (ngắt ghi, task đọc) */
 static bool s_stream;
@@ -30,9 +31,10 @@ static svc_meas_stats_t s_stats;
 static dsp_frame_state_t s_replay;      /* bộ DSP riêng cho replay (T_Comm) */
 static uint32_t s_replay_pairs[MEAS_N_PER_FRAME];
 
-void svc_meas_bind(osMessageQueueId_t q_stream)
+void svc_meas_bind(osMessageQueueId_t q_stream, osMessageQueueId_t q_meas)
 {
     s_q = q_stream;
+    s_q_meas = q_meas;
 }
 
 /* Gọi từ ngắt DMA (qua bsp_adc): ghi nửa vừa xong rồi đánh thức T_Measure */
@@ -58,6 +60,9 @@ static void process_half(uint8_t half, uint16_t seq)
     s_latest = m;
     s_latest_raw = o;
     taskEXIT_CRITICAL();
+    if (s_q_meas != NULL && osMessageQueuePut(s_q_meas, &m, 0U, 0U) != osOK) {
+        s_stats.nilm_drops++;               /* không chờ: T_NILM chậm thì mất khung, Decimator tự gom lại */
+    }
     if (s_stream && s_q != NULL) {
         if (osMessageQueuePut(s_q, &m, 0U, 0U) == osOK) {
             svc_comm_notify_stream();
