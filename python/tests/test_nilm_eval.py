@@ -152,7 +152,7 @@ class TestTrainBytes(unittest.TestCase):
         self.assertEqual(ev.train_crc(train), CRC_AB)
 
 
-CRC_AB = 0x0000   # điền sau lần chạy đầu (Task 1 bước 3)
+CRC_AB = 0xEF97   # CRC16-MODBUS của train_bytes(train ở trên); test C nilm_train_crc_matches_python dùng lại
 
 
 if __name__ == "__main__":
