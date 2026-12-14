@@ -24,6 +24,7 @@
 #define PROTO_T_CAPTURE    2U    /* mạch → PC: một đoạn mẫu thô đã chụp */
 #define PROTO_T_REPLAY_IN  3U    /* PC → mạch: 64 cặp mẫu (u16 V, u16 I) */
 #define PROTO_T_REPLAY_OUT 4U    /* mạch → PC: kết quả DSP của khung REPLAY_IN */
+#define PROTO_T_NILM_EV    5U    /* mạch → PC: proto_nilm_ev_t 32 B, gửi khi "stream on"; stt = số thứ tự sự kiện */
 
 /* Payload REPLAY_OUT (little-endian): v_rms_q4 u32, i_rms_q4 u32, p_q8 i64, q_q8 i64, h3_q4 u32,
  * h5_q4 u32, f_cHz u16, v_min u16, v_max u16, i_min u16, i_max u16, off_v_q4 i32, off_i_q4 i32,
@@ -34,6 +35,8 @@
  * t_ms u32 | act u8 (1 bật, 2 tắt) | flags u8 | n_run u8 | rsv u8 | dp_dW i32 | dq_dvar i32 | dh3_mA i32 |
  * name char[12] ('\0' đệm; "" khi không xác định) */
 #define PROTO_NILM_NAME_LEN   12U
+#define PROTO_NILM_ACT_ON     1U      /* act: bật */
+#define PROTO_NILM_ACT_OFF    2U      /* act: tắt */
 #define PROTO_NILM_FL_LEARNED 0x01U   /* sự kiện BẬT vừa được học */
 #define PROTO_NILM_FL_UNKNOWN 0x02U   /* không xác định được thiết bị */
 

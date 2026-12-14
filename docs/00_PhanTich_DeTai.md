@@ -236,7 +236,8 @@ USART1 115200 8N1 (đổi được bằng lệnh `baud`, 9600–921600). Trên c
 
 - **Dòng lệnh** (ASCII, ≤ 64 ký tự, kết thúc CR hoặc LF). Mạch trả đúng 1 dòng `OK <lệnh> …` hoặc
   `ERR <mã> <tên>`. Lệnh: `help ver stat [stk] reg meas raw cap stream on|off baud <n>
-  cal [set kv ki k | save | default] pzem [on|off] replay fault reset test assert|hard|hang`.
+  cal [set kv ki k | save | default] pzem [on|off] replay fault reset test assert|hard|hang
+  nilm [cls | run | add <tên> <dp> <dq> <dh3> | clr | reset | save] learn [<tên>]` (2 lệnh cuối thêm 14/12/2026).
   Dòng trả lời dài quá 399 ký tự (chỉ `stat` khi mọi bộ đếm rất lớn) bị cắt và kết thúc bằng `~` trước CR LF.
 - **Khung nhị phân**: `A5 5A | loại u8 | dài u16 LE | stt u16 LE | dữ liệu ≤ 256 B | CRC16-MODBUS LE`, CRC tính
   từ byte loại. Dòng lệnh chỉ có ASCII nên byte A5 luôn là đầu khung.
@@ -247,6 +248,7 @@ USART1 115200 8N1 (đổi được bằng lệnh `baud`, 9600–921600). Trên c
 | 02 CAPTURE | mạch → PC | 64 cặp mẫu thô u32 (áp bit 11:0, dòng bit 27:16); lệnh `cap` gửi 8 khung, stt 0..7 |
 | 03 REPLAY_IN | PC → mạch | 64 cặp {u16 áp, u16 dòng}; stt = 0 khởi tạo lại bộ DSP replay |
 | 04 REPLAY_OUT | mạch → PC | 84 B: kết quả DSP 52 B (đơn vị LSB) + `MeasFrame` 32 B; PC so từng bit với `python/dsp_ref.py` |
+| 05 NILM_EV | mạch → PC | proto_nilm_ev_t 32 B (khi bật `stream on`, stt = số thứ tự sự kiện): `t_ms u32 | act u8 (1 bật, 2 tắt) | flags u8 (1 vừa học, 2 không xác định) | n_run u8 | dự trữ u8 | ΔP i32 (0,1 W) | ΔQ i32 (0,1 var) | Δh3 i32 (mA) | tên char[12]` |
 
 Công cụ PC: `python/nilm_uart.py` (lệnh con `ports cmd stream capture replay fuzz`), định dạng ở
 `python/nilm_proto.py` và `firmware/NILM_FW/App/common/proto.h`.

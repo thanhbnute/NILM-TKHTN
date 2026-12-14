@@ -8,6 +8,7 @@
 
 #include "alive.h"
 #include "app_config.h"
+#include "app_err.h"
 #include "app_tasks.h"
 #include "bsp_adc.h"
 #include "bsp_fault.h"
@@ -20,12 +21,14 @@
 #include "meas_frame.h"
 #include "svc_calib.h"
 #include "svc_meas.h"
+#include "svc_nilm.h"
 #include "svc_pzem.h"
 
 #define PAGE_TONG   0U
-#define PAGE_DIAG   1U
-#define PAGE_SYS    2U
-#define PAGE_COUNT  3U
+#define PAGE_DEV    1U
+#define PAGE_DIAG   2U
+#define PAGE_SYS    3U
+#define PAGE_COUNT  4U
 
 #define FLAGS_ERR   0x80000000U
 #define BTN_FLAG(b) (1U << (b))
@@ -125,7 +128,7 @@ static const char *warning_text(const MeasFrame *m)
 /* ---------------------------------------------------------------- các trang */
 
 /* Trang TONG: thời gian chạy, P chữ lớn, V/I, PF/f, Q hoặc cảnh báo */
-static void draw_tong(void)
+APP_NOINLINE static void draw_tong(void)
 {
     MeasFrame m;
     svc_meas_latest(&m);
@@ -176,6 +179,69 @@ static void draw_tong(void)
     }
 }
 
+/* Dòng cuối trang THIET BI: đang học → thanh đảo màu "HOC <tên> <s>s"; không thì sự kiện gần nhất
+ * "+<tên> <P>W" / "-<tên>" ("?" khi không xác định) */
+static void dev_last_line(const svc_nilm_view_t *v)
+{
+    char b[24];
+    fmt_t f;
+    fmt_init(&f, b, (uint16_t)sizeof b);
+    if (v->learn[0] != '\0') {
+        fmt_str(&f, "HOC ");
+        fmt_str(&f, v->learn);
+        fmt_char(&f, ' ');
+        fmt_u32(&f, (v->learn_left_ms + 999U) / 1000U);
+        fmt_char(&f, 's');
+        dev_ssd1306_fill(0, 54, (uint8_t)(DEV_SSD1306_WIDTH - 1U), (uint8_t)(DEV_SSD1306_HEIGHT - 1U), true);
+        text_center(55, b, (uint8_t)DEV_FONT_6X8, true);
+        return;
+    }
+    if (!v->has_ev) {
+        return;
+    }
+    const bool on = v->last.act == (uint8_t)PROTO_NILM_ACT_ON;
+    fmt_char(&f, on ? '+' : '-');
+    fmt_str(&f, v->last.name[0] != '\0' ? v->last.name : "?");
+    if (on) {
+        fmt_char(&f, ' ');
+        fmt_i32(&f, div10r(v->last.dp_dW));
+        fmt_char(&f, 'W');
+    }
+    text_col(0, 55, b);
+}
+
+/* Trang THIET BI: thiết bị đang chạy (tối đa NILM_VIEW_RUN) với công suất, rồi sự kiện gần nhất hoặc lượt học */
+APP_NOINLINE static void draw_dev(void)
+{
+    svc_nilm_view_t v;
+    if (svc_nilm_view(&v) != APP_OK) {
+        header_bar("THIET BI  BAN");
+        return;
+    }
+    char b[24];
+    fmt_t f;
+    fmt_init(&f, b, (uint16_t)sizeof b);
+    fmt_str(&f, "THIET BI  n");
+    fmt_u32(&f, v.n_smp);
+    header_bar(b);
+    if (v.n_smp == 0U) {
+        text_center(16, "CHUA HOC", (uint8_t)DEV_FONT_7X10, false);
+        text_center(32, "lenh learn <ten>", (uint8_t)DEV_FONT_6X8, false);
+    } else if (v.n_run == 0U) {
+        text_col(0, 11, "khong co");
+    } else {
+        for (uint32_t i = 0; i < v.n_run && i < NILM_VIEW_RUN; i++) {
+            const uint8_t y = (uint8_t)(11U + 10U * i);
+            text_col(0, y, v.run_name[i]);
+            fmt_init(&f, b, (uint16_t)sizeof b);
+            fmt_fix_w(&f, div10r(v.run_p_dW[i]), 0, 6);
+            fmt_char(&f, 'W');
+            text_col(13, y, b);
+        }
+    }
+    dev_last_line(&v);
+}
+
 /* Một hàng so sánh PA | PZEM: nhãn, hai giá trị (dec chữ số thập phân), sai lệch % (1 chữ số) */
 static void diag_row(uint8_t y, const char *label, int32_t pa, int32_t pz, bool have_pz, uint8_t dec)
 {
@@ -210,7 +276,7 @@ static void diag_row(uint8_t y, const char *label, int32_t pa, int32_t pz, bool 
 }
 
 /* Trang CHAN DOAN: so PA (mạch đo) với PZEM để hiệu chuẩn */
-static void draw_diag(void)
+APP_NOINLINE static void draw_diag(void)
 {
     MeasFrame m;
     svc_meas_latest(&m);
@@ -243,7 +309,7 @@ static void draw_diag(void)
 }
 
 /* Trang HE THONG: thời gian chạy, nguyên nhân reset, bộ đếm lỗi (E2), lỗi nặng lần trước */
-static void draw_sys(void)
+APP_NOINLINE static void draw_sys(void)
 {
     svc_meas_stats_t ms;
     svc_meas_stats(&ms);
@@ -350,6 +416,8 @@ void svc_ui_task(void *arg)
         dev_ssd1306_clear();
         if (s_stats.page == PAGE_TONG) {
             draw_tong();
+        } else if (s_stats.page == PAGE_DEV) {
+            draw_dev();
         } else if (s_stats.page == PAGE_DIAG) {
             draw_diag();
         } else {

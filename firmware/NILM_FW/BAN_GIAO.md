@@ -7,8 +7,8 @@ Quy tắc và cách đọc: `docs/04_QuyTac_Firmware.md`.
 
 ```
 size_report: Debug/NILM_FW.elf
-  Flash:  55212 / 61440 B (89.9 %), kết thúc 0x0800D7AC (vùng lưu trữ từ 0x0800F000)
-  RAM  :  18888 / 19456 B (97.1 %): .data 20, .bss 17836, ._user_heap_stack 1028
+  Flash:  55872 / 61440 B (90.9 %), kết thúc 0x0800DA40 (vùng lưu trữ từ 0x0800F000)
+  RAM  :  18896 / 19456 B (97.1 %): .data 20, .bss 17844, ._user_heap_stack 1028
 PASS
 ```
 
@@ -57,7 +57,7 @@ PASS
 | services | `svc_nilm.h` | Nhận dạng thiết bị: vòng lặp T_NILM (Decimator → Nilm), tập học, vòng sự kiện, ảnh chụp cho OLED | app_main (bind, init trước RTOS); T_NILM (svc_nilm_task); T_Comm (lệnh CLI, pop_event); T_UI (view); T_Storage (lock/train_locked/unlock khi ghi tập học, Task 7) | tập học, kNN, trạng thái Nilm, vòng sự kiện và số đếm nằm sau 1 mutex (kế thừa ưu tiên, app_main tạo tĩnh). Mọi hàm (trừ bind, init, task) khóa tối đa NILM_LOCK_MS rồi mở |
 | services | `svc_pzem.h` | Vòng lặp T_Pzem: mỗi PZEM_PERIOD_MS hỏi PZEM-004T qua USART3, đổi ra MeasFrame (src PZEM) | T_Pzem (task); ngắt USART3 (qua bsp_uart, chỉ đặt cờ); T_Comm (enable, latest, stats); T_UI (latest) | s_latest + s_t_ms ghi/đọc trong taskENTER_CRITICAL; s_enabled, s_stats đọc không khóa |
 | services | `svc_storage.h` | Lưu hiệu chuẩn (2 trang A/B ghi luân phiên) và tập học NILM (trang 62) vào flash nội; T_Storage | app_main_init (load_calib qua svc_calib_init, load_nilm qua svc_nilm_init, trước RTOS); T_Comm (request_save_calib, request_save_nilm); T_Storage (svc_storage_task) | q_storage (app_main tạo); s_seq, s_next_slot chỉ T_Storage ghi sau khi RTOS chạy; s_stats đọc không khóa (từng trường 32 bit); bộ đệm 214 B dùng chung cho đọc/ghi tập học (trước RTOS: load_nilm; sau đó chỉ T_Storage). Ghi tập học giữ mutex NILM suốt lúc xóa + ghi (T_NILM bỏ vài khung) |
-| services | `svc_ui.h` | Vòng lặp T_UI: vẽ OLED mỗi UI_PERIOD_MS, nút Chọn đổi trang (TONG → CHAN DOAN → HE THONG) | T_UI (task); ngắt EXTI15_10 (qua bsp_io, chỉ đặt cờ); T_Comm (stats) | chỉ đọc số liệu service qua các hàm …_latest, …_stats; s_stats từng trường 32 bit đọc không khóa |
+| services | `svc_ui.h` | Vòng lặp T_UI: vẽ OLED mỗi UI_PERIOD_MS, nút Chọn đổi trang (TONG → THIET BI → CHAN DOAN → HE THONG) | T_UI (task); ngắt EXTI15_10 (qua bsp_io, chỉ đặt cờ); T_Comm (stats) | chỉ đọc số liệu service qua các hàm …_latest, …_stats, svc_nilm_view (khóa mutex NILM ≤ 50 ms); s_stats từng trường 32 bit đọc không khóa |
 | app | `app_main.h` | Điểm nối duy nhất giữa code CubeMX (Core/) và code nhóm (App/) | main.c (USER CODE 2, Error_Handler_Debug), freertos.c (RTOS_THREADS, StartDefaultTask, USER CODE 4/5), FreeRTOSConfig.h (configASSERT, USER CODE 1 — khai báo lại nguyên mẫu, xem ghi chú dưới) | không |
 | app | `app_supervisor.h` | Vòng lặp T_Super: kiểm nhịp sống các task, nạp watchdog, nháy LED | T_Super (task, ưu tiên cao nhất trong các task App/) | alive (bit theo mã task, ghi nguyên tử); s_seen chỉ T_Super dùng |
 
@@ -120,7 +120,7 @@ Hàm public:
 - **Gọi từ:** mọi lớp
 - **Dùng chung:** không có trạng thái
 - **Lỗi:** mã lạ → "?"
-- **Hằng số:** APP_OK, APP_ERR_*; APP_MUST_CHECK, APP_NORETURN, APP_UNUSED
+- **Hằng số:** APP_OK, APP_ERR_*; APP_MUST_CHECK, APP_NORETURN, APP_UNUSED, APP_NOINLINE
 - **Cách thử:** tests/host/test_common.c (app_err_names)
 
 Hàm public:
@@ -667,7 +667,7 @@ Hàm public:
 ### `App/services/svc_comm.h` — Vòng lặp T_Comm: truyền nhận UART với PC, tách khung nhị phân và dòng lệnh, gửi luồng đo
 
 - **Lớp:** services
-- **Vào/Ra:** vào byte từ USART1 (bsp_uart_pc, DMA vòng); ra trả lời dòng lệnh (svc_cli), khung MEAS (luồng), CAPTURE (ảnh chụp mẫu), REPLAY_OUT (kết quả replay). Định dạng khung: common/proto.h
+- **Vào/Ra:** vào byte từ USART1 (bsp_uart_pc, DMA vòng); ra trả lời dòng lệnh (svc_cli), khung MEAS (luồng), CAPTURE (ảnh chụp mẫu), REPLAY_OUT (kết quả replay), NILM_EV (sự kiện BẬT/TẮT lấy từ svc_nilm khi bật luồng). Định dạng khung: common/proto.h
 - **Gọi từ:** T_Comm (task); ngắt USART1/DMA (qua bsp_uart, chỉ đặt cờ); T_Measure (notify_stream); T_Comm khác: không có
 - **Dùng chung:** q_stream (app_main tạo, T_Measure ghi, T_Comm đọc); s_stats từng trường 32 bit đọc không khóa; bộ đệm nhận/gửi chỉ T_Comm dùng
 - **Lỗi:** sai CRC/độ dài khung → crc_err/len_err++; khung dở dang quá COMM_RX_TIMEOUT_MS → rx_timeouts++; dòng > CLI_LINE_MAX → "ERR 1 PARAM", line_overflow++; gửi không xong trong hạn → tx_err++
@@ -768,13 +768,13 @@ Hàm public:
 - `void svc_storage_stats(svc_storage_stats_t *st);` — Chép bộ đếm
 - `void svc_storage_task(void *arg);` — Thân task T_Storage
 
-### `App/services/svc_ui.h` — Vòng lặp T_UI: vẽ OLED mỗi UI_PERIOD_MS, nút Chọn đổi trang (TONG → CHAN DOAN → HE THONG)
+### `App/services/svc_ui.h` — Vòng lặp T_UI: vẽ OLED mỗi UI_PERIOD_MS, nút Chọn đổi trang (TONG → THIET BI → CHAN DOAN → HE THONG)
 
 - **Lớp:** services
-- **Vào/Ra:** vào MeasFrame (svc_meas, svc_pzem), bộ đếm các service, cờ nút (ngắt EXTI qua bsp_io); ra khung hình 1 KB gửi qua dev_ssd1306. Chữ trên màn không dấu (font ASCII)
+- **Vào/Ra:** vào MeasFrame (svc_meas, svc_pzem), ảnh chụp thiết bị đang chạy và sự kiện gần nhất (svc_nilm_view), bộ đếm các service, cờ nút (ngắt EXTI qua bsp_io); ra khung hình 1 KB gửi qua dev_ssd1306. Chữ trên màn không dấu (font ASCII)
 - **Gọi từ:** T_UI (task); ngắt EXTI15_10 (qua bsp_io, chỉ đặt cờ); T_Comm (stats)
-- **Dùng chung:** chỉ đọc số liệu service qua các hàm …_latest, …_stats; s_stats từng trường 32 bit đọc không khóa
-- **Lỗi:** OLED không trả lời → oled_errors++, máy vẫn đo; thử gỡ kẹt bus và khởi tạo lại mỗi UI_OLED_RETRY_MS. Dòng cuối trang TONG đổi thành thanh cảnh báo đảo màu: LOI ADC, MAT AP, CHAM BIEN ADC, CAL MAC DINH, MAT PZEM (theo thứ tự ưu tiên)
+- **Dùng chung:** chỉ đọc số liệu service qua các hàm …_latest, …_stats, svc_nilm_view (khóa mutex NILM ≤ 50 ms); s_stats từng trường 32 bit đọc không khóa
+- **Lỗi:** OLED không trả lời → oled_errors++, máy vẫn đo; thử gỡ kẹt bus và khởi tạo lại mỗi UI_OLED_RETRY_MS. Dòng cuối trang TONG đổi thành thanh cảnh báo đảo màu: LOI ADC, MAT AP, CHAM BIEN ADC, CAL MAC DINH, MAT PZEM (theo thứ tự ưu tiên). Trang THIET BI không lấy được khóa NILM → "BAN"
 - **Hằng số:** UI_PERIOD_MS, UI_OLED_RETRY_MS, UI_BTN_DEBOUNCE_MS, PZEM_STALE_MS
 - **Cách thử:** nhìn OLED; rút dây OLED khi đang chạy rồi cắm lại (≤ 5 s phải hiện lại); bấm Chọn đổi trang
 

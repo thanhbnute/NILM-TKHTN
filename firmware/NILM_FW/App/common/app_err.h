@@ -4,7 +4,7 @@
  * Gọi từ   : mọi lớp
  * Dùng chung: không có trạng thái
  * Lỗi      : mã lạ → "?"
- * Hằng số  : APP_OK, APP_ERR_*; APP_MUST_CHECK, APP_NORETURN, APP_UNUSED
+ * Hằng số  : APP_OK, APP_ERR_*; APP_MUST_CHECK, APP_NORETURN, APP_UNUSED, APP_NOINLINE
  * Cách thử : tests/host/test_common.c (app_err_names) */
 #ifndef APP_ERR_H
 #define APP_ERR_H
@@ -13,6 +13,8 @@
 #define APP_MUST_CHECK __attribute__((warn_unused_result))
 #define APP_NORETURN   __attribute__((noreturn))
 #define APP_UNUSED     __attribute__((unused))
+/* Không gộp hàm vào nơi gọi: giữ khung ngăn xếp riêng (vd. mỗi trang OLED), để -Wstack-usage=256 tính từng hàm */
+#define APP_NOINLINE   __attribute__((noinline))
 
 typedef enum {
     APP_OK = 0,
