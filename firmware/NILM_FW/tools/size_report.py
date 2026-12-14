@@ -3,8 +3,9 @@
   py -3.11 -I firmware/NILM_FW/tools/size_report.py firmware/NILM_FW/build/Debug/NILM_FW.elf
 
 Kiểm:
-  C4  flash dùng ≤ 57.344 B (56 KB) và image kết thúc trước 0x0800F000 (4 trang cuối để lưu dữ liệu);
-      RAM tĩnh (.data + .bss + vùng heap/MSP dự trữ) ≤ 16.384 B.
+  C4  flash dùng ≤ 61.440 B (60 KB) và image kết thúc trước 0x0800F000 (4 trang cuối để lưu dữ liệu);
+      RAM tĩnh (.data + .bss + vùng heap/MSP dự trữ) ≤ 19.456 B (19 KB).
+      Nâng từ 56 KB / 16 KB ngày 14/12/2026 cho NILM v2 (người dùng duyệt); vượt nữa phải hỏi lại.
   B2  không có hàm giả lập số thực (__aeabi_f*, __aeabi_d*, __aeabi_i2f…): dấu hiệu có float/double trong code.
   C1  không có malloc/calloc/realloc/free của thư viện C (pvPortMalloc của FreeRTOS thì được: chỉ defaultTask dùng).
 
@@ -27,10 +28,10 @@ import toolchain  # noqa: E402
 FLASH_BASE = 0x0800_0000
 FLASH_TOP = 0x0802_0000          # cửa sổ địa chỉ coi là flash (C8 ghi 64 KB, nhiều chip thật có 128 KB)
 STORAGE_START = 0x0800_F000      # trang 60–63: hiệu chuẩn A/B + để dành v2 (plan, Ràng buộc chung)
-FLASH_LIMIT_B = 57_344           # 56 KB
+FLASH_LIMIT_B = 61_440           # 60 KB (nâng 14/12/2026, NILM v2)
 RAM_BASE = 0x2000_0000
 RAM_TOP = 0x2001_0000
-RAM_LIMIT_B = 16_384             # 16 KB trên 20 KB
+RAM_LIMIT_B = 19_456             # 19 KB trên 20 KB (nâng 14/12/2026, NILM v2)
 
 FLOAT_RE = re.compile(r"^__aeabi_(?:[fd]\w*|u?[il]2[fd]|h2f\w*)$")
 MALLOC_NAMES = frozenset({"malloc", "_malloc_r", "calloc", "_calloc_r", "realloc", "_realloc_r",
@@ -93,11 +94,11 @@ def check(sections: list[Section], symbols: set[str]) -> list[str]:
     u = usage(sections)
     probs: list[str] = []
     if u.flash_used > FLASH_LIMIT_B:
-        probs.append(f"C4 flash dùng {u.flash_used} B > {FLASH_LIMIT_B} B (56 KB)")
+        probs.append(f"C4 flash dùng {u.flash_used} B > {FLASH_LIMIT_B} B (60 KB)")
     if u.flash_end > STORAGE_START:
         probs.append(f"C4 image kết thúc ở 0x{u.flash_end:08X}, lấn vào vùng lưu trữ từ 0x{STORAGE_START:08X}")
     if u.ram_used > RAM_LIMIT_B:
-        probs.append(f"C4 RAM tĩnh {u.ram_used} B > {RAM_LIMIT_B} B (16 KB)")
+        probs.append(f"C4 RAM tĩnh {u.ram_used} B > {RAM_LIMIT_B} B (19 KB)")
     for name in sorted(symbols):
         if FLOAT_RE.match(name):
             probs.append(f"B2 ELF có {name}: có phép float/double ở đâu đó (tìm bằng arm-none-eabi-nm/objdump)")

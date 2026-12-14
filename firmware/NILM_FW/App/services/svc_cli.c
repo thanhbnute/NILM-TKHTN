@@ -185,6 +185,7 @@ static app_err_t cmd_stat(uint8_t argc, char **argv, fmt_t *out, svc_cli_action_
     kv_u32(out, "adc_err", bsp_adc_error_count());
     kv_u32(out, "adc_st", ms.start_err);
     kv_u32(out, "drop", ms.stream_drops);
+    kv_u32(out, "nilm_drop", ms.nilm_drops);
     kv_u32(out, "uart_err", bsp_uart_pc_errors());
     kv_u32(out, "rx_crc", cs.crc_err);
     kv_u32(out, "rx_len", cs.len_err);

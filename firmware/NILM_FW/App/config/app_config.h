@@ -86,6 +86,14 @@
 #define NILM_CLASS_MAX          8U      /* … 8 lớp … */
 #define NILM_NAME_LEN           12U     /* … tên ≤ 11 ký tự [a-z0-9_] + '\0' */
 
+/* ---- NILM: task T_NILM (svc_nilm) */
+#define NILM_QUEUE_DEPTH        4U      /* hàng đợi qMeas T_Measure → T_NILM: 4 khung = 80 ms */
+#define NILM_WAIT_MS            100U    /* T_NILM chờ khung tối đa chừng này rồi báo sống */
+#define NILM_LOCK_MS            50U     /* chờ mutex NILM tối đa (T_NILM quá hạn thì bỏ khung) */
+#define NILM_LEARN_TIMEOUT_MS   60000U  /* lệnh learn: không có sự kiện BẬT trong 60 s thì hủy */
+#define NILM_EV_RING            4U      /* vòng sự kiện chờ T_Comm gửi PC (đầy thì bỏ cũ nhất) */
+#define NILM_VIEW_RUN           4U      /* số thiết bị đang chạy chép cho trang OLED */
+
 /* ---- PZEM-004T v3 */
 #define PZEM_ADDR_DEFAULT 0xF8U      /* địa chỉ chung của PZEM (Modbus) */
 #define PZEM_BAUD         9600U

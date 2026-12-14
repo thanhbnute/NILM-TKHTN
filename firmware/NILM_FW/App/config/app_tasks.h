@@ -14,6 +14,7 @@
 #define APP_TASK_LIST(X)                                                              \
     X(MEASURE, "T_Measure", svc_meas_task,       osPriorityAboveNormal, 192U)         \
     X(COMM,    "T_Comm",    svc_comm_task,       osPriorityNormal,      224U)         \
+    X(NILM,    "T_NILM",    svc_nilm_task,       osPriorityNormal,      192U)         \
     X(PZEM,    "T_Pzem",    svc_pzem_task,       osPriorityBelowNormal, 128U)         \
     X(UI,      "T_UI",      svc_ui_task,         osPriorityLow,         192U)         \
     X(STORAGE, "T_Storage", svc_storage_task,    osPriorityLow,         128U)         \

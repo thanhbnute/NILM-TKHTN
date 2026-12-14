@@ -5,7 +5,7 @@
  * Dùng chung: không có trạng thái tĩnh; mỗi bộ đọc là một proto_rx_t do bên gọi giữ
  * Lỗi      : len > 256 → PROTO_RX_ERR_LEN; sai CRC → PROTO_RX_ERR_CRC; cả hai tự quay về tìm A5;
  *            khung dở dang: bên gọi gọi proto_rx_reset() khi quá COMM_RX_TIMEOUT_MS
- * Hằng số  : PROTO_HDR_LEN, PROTO_CRC_LEN, PROTO_MAX_PAYLOAD, PROTO_T_*, PROTO_REPLAY_OUT_LEN
+ * Hằng số  : PROTO_HDR_LEN, PROTO_CRC_LEN, PROTO_MAX_PAYLOAD, PROTO_T_*, PROTO_REPLAY_OUT_LEN, PROTO_NILM_*
  * Cách thử : test_common.c (proto_*); python/nilm_proto.py dùng cùng định dạng, tools gửi rác: nilm_uart.py fuzz */
 #ifndef PROTO_H
 #define PROTO_H
@@ -29,6 +29,27 @@
  * h5_q4 u32, f_cHz u16, v_min u16, v_max u16, i_min u16, i_max u16, off_v_q4 i32, off_i_q4 i32,
  * cờ u8 (bit0 clipped, bit1 settled), 1 byte đệm, rồi MeasFrame 32 B */
 #define PROTO_REPLAY_OUT_LEN 84U
+
+/* Sự kiện NILM (vòng sự kiện của svc_nilm, trang OLED, khung UART), gửi nguyên, little-endian:
+ * t_ms u32 | act u8 (1 bật, 2 tắt) | flags u8 | n_run u8 | rsv u8 | dp_dW i32 | dq_dvar i32 | dh3_mA i32 |
+ * name char[12] ('\0' đệm; "" khi không xác định) */
+#define PROTO_NILM_NAME_LEN   12U
+#define PROTO_NILM_FL_LEARNED 0x01U   /* sự kiện BẬT vừa được học */
+#define PROTO_NILM_FL_UNKNOWN 0x02U   /* không xác định được thiết bị */
+
+typedef struct {
+    uint32_t t_ms;                      /* thời điểm sự kiện, ms từ lúc khởi động */
+    uint8_t act;                        /* 1 bật, 2 tắt */
+    uint8_t flags;                      /* PROTO_NILM_FL_* */
+    uint8_t n_run;                      /* số thiết bị đang chạy sau sự kiện */
+    uint8_t rsv;                        /* 0 */
+    int32_t dp_dW;                      /* ΔP, 0,1 W */
+    int32_t dq_dvar;                    /* ΔQ, 0,1 var */
+    int32_t dh3_mA;                     /* Δh3, mA */
+    char name[PROTO_NILM_NAME_LEN];     /* tên thiết bị */
+} proto_nilm_ev_t;
+
+_Static_assert(sizeof(proto_nilm_ev_t) == 32U, "proto_nilm_ev_t phải đúng 32 B");
 
 typedef enum {
     PROTO_RX_IDLE = 0,   /* byte không thuộc khung nào: bên gọi đưa sang bộ đọc dòng lệnh */

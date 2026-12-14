@@ -198,11 +198,11 @@ Cập nhật 14/12/2026 theo dữ liệu thật: thêm điều kiện h3 vì s�
 | Task | Ưu tiên | Kích hoạt | Ngăn xếp | Giao tiếp |
 |---|---|---|---|---|
 | T_Super | Cao (osPriorityHigh) | 500 ms | 384 B | Đọc nhịp sống của mọi task (`alive`); nạp IWDG, nháy LED; task nào im quá 2 s thì ghi tên vào thanh ghi backup rồi reset |
-| T_Measure | Trên trung bình | Ngắt nửa và đầy bộ đệm DMA (20 ms) | 768 B | Ghi `MeasFrame` mới nhất; khi bật luồng thì gửi vào hàng đợi qStream (50/s); v2 gửi qMeas cho T_NILM |
+| T_Measure | Trên trung bình | Ngắt nửa và đầy bộ đệm DMA (20 ms) | 768 B | Ghi `MeasFrame` mới nhất; khi bật luồng thì gửi vào hàng đợi qStream (50/s); gửi mọi khung vào qMeas cho T_NILM |
 | T_Comm | Trung bình | Byte UART đến, có khung luồng, hoặc 20 ms | 896 B | Dòng lệnh (svc_cli), khung nhị phân MEAS/CAPTURE/REPLAY với PC qua USART1 |
 | T_Pzem | Dưới trung bình | 1 s (chỉ hỏi PZEM khi bật bằng lệnh `pzem on`: PA dự phòng hoặc hiệu chuẩn) | 512 B | Ghi `MeasFrame` (src = PZEM) mới nhất |
-| T_NILM (v2) | Trung bình | Nhận từ qMeas | 1,5 KB | Cập nhật bảng thiết bị (có mutex), gửi sự kiện vào qEvent |
-| T_UI | Thấp | 200 ms + cờ sự kiện của nút | 768 B | Đọc `MeasFrame` và bộ đếm; v2 đọc bảng thiết bị, nhận qEvent |
+| T_NILM | Trung bình | Nhận từ qMeas (20 ms), báo sống mỗi 100 ms | 768 B | Gom 5 khung thành mẫu 10 Hz, phát hiện sự kiện, phân lớp kNN, cập nhật bảng thiết bị đang chạy (sau mutex NILM); vòng sự kiện trong svc_nilm thay cho qEvent |
+| T_UI | Thấp | 200 ms + cờ sự kiện của nút | 768 B | Đọc `MeasFrame` và bộ đếm; đọc bảng thiết bị và sự kiện gần nhất qua `svc_nilm_view()` |
 | T_Storage | Thấp | Yêu cầu ghi (hàng đợi); v2 thêm 10 phút hoặc cờ mất điện | 512 B | Ghi flash (hiệu chuẩn ở 2 trang A/B ghi luân phiên) |
 
 Cập nhật 12/12/2026 (firmware v1, xem `docs/superpowers/specs/2026-12-12-firmware-rules-design.md`): thêm T_Comm

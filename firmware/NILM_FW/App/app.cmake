@@ -70,6 +70,7 @@ set(APP_SRC_SERVICES
     ${APP_DIR}/services/svc_cli.c
     ${APP_DIR}/services/svc_comm.c
     ${APP_DIR}/services/svc_meas.c
+    ${APP_DIR}/services/svc_nilm.c
     ${APP_DIR}/services/svc_pzem.c
     ${APP_DIR}/services/svc_storage.c
     ${APP_DIR}/services/svc_ui.c

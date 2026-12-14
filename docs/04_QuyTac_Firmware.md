@@ -140,7 +140,7 @@ Cột "Kiểm" cho biết cách kiểm:
 | C1 | Không malloc/free. Task, hàng đợi, mutex được tạo tĩnh, chỉ trong `app/app_main.c`, trước khi scheduler chạy | Chỉ có 20 KB RAM. Cấp phát động có thể hết bộ nhớ sau nhiều giờ chạy | Máy (mã nguồn, và ELF không có `malloc`) |
 | C2 | Không đệ quy, không mảng độ dài biến đổi (VLA). Mỗi hàm dùng tối đa 256 B ngăn xếp | Ngăn xếp mỗi task chỉ vài trăm byte. Tràn ngăn xếp ghi đè lên dữ liệu khác | Máy (`-Wvla`, `-Wstack-usage=256`, đồ thị gọi `.ci`) |
 | C3 | Chỉ số mảng tính ra, hoặc đến từ bên ngoài (UART, flash), phải được kiểm biên trước khi dùng. Vòng lặp có cận trên cố định | GCC không bắt được ghi tràn mảng (đã thử: lỗi `k <= n` không bị báo) | Soát |
-| C4 | Image ≤ 56 KB và kết thúc trước 0x0800F000 (4 trang cuối dành để lưu dữ liệu). RAM tĩnh ≤ 16 KB. Mỗi task còn dư ≥ 25 % ngăn xếp | Chừa chỗ cho v2 và cho lưu trữ | Máy (`size_report.py`) + Thử (lệnh `stat stk`) |
+| C4 | Image ≤ 60 KB và kết thúc trước 0x0800F000 (4 trang cuối dành để lưu dữ liệu). RAM tĩnh ≤ 19 KB (nâng từ 56 KB / 16 KB ngày 14/12/2026 cho NILM v2, người dùng duyệt). Mỗi task còn dư ≥ 25 % ngăn xếp | Chừa chỗ cho v2 và cho lưu trữ | Máy (`size_report.py`) + Thử (lệnh `stat stk`) |
 
 ### D. Đồng thời (RTOS và ngắt)
 
@@ -209,13 +209,14 @@ Một dòng chỉ chứa chú thích `RULE-OK` thì có hiệu lực cho dòng n
 - Mọi ngoại lệ được liệt kê trong `BAN_GIAO.md`, để người soát xem từng cái.
 - Không dùng ngoại lệ cho A1 và C1.
 
-## 6. Task và kênh dữ liệu (bản v1)
+## 6. Task và kênh dữ liệu (bản v1, thêm T_NILM ngày 14/12/2026)
 
 | Task | Module | Ưu tiên (app_tasks.h) | Chạy khi | Làm chủ |
 |---|---|---|---|---|
 | T_Super | app_supervisor | Cao (High) | 500 ms | IWDG, LED |
 | T_Measure | svc_meas | Trên trung bình (AboveNormal) | Ngắt DMA (20 ms) | ADC, DMA kênh 1 |
 | T_Comm | svc_comm (+ svc_cli, svc_capture) | Trung bình (Normal) | Byte UART đến, có khung luồng, hoặc 20 ms | USART1 |
+| T_NILM | svc_nilm | Trung bình (Normal) | Có khung trong qMeas (20 ms), hoặc 100 ms để báo sống | Tập học, kNN, trạng thái Nilm (sau mutex NILM) |
 | T_Pzem | svc_pzem | Dưới trung bình (BelowNormal) | 1 s; chỉ hỏi PZEM khi `pzem on` | USART3 |
 | T_UI | svc_ui | Thấp (Low) | 200 ms, hoặc khi bấm nút | I2C1 (OLED) |
 | T_Storage | svc_storage | Thấp (Low) | Khi có yêu cầu lưu (thức mỗi 500 ms để báo sống) | Flash |
@@ -228,11 +229,17 @@ Các kênh:
 - Cờ DMA → T_Measure.
 - Ô "khung mới nhất": T_Measure ghi; T_UI và T_Comm đọc qua `svc_meas_latest()`.
 - Hàng đợi qStream (MeasFrame) → T_Comm.
+- Hàng đợi qMeas (MeasFrame, 4 khung) → T_NILM. T_Measure gửi mọi khung, không chờ; đầy thì bỏ khung, đếm ở
+  `nilm_drop` của lệnh "stat".
+- Mutex NILM (kế thừa ưu tiên, tạo tĩnh trong app_main): giữ tập học, kNN, trạng thái Nilm và vòng sự kiện.
+  T_Comm (lệnh CLI), T_UI và T_Storage chỉ đụng tới chúng qua các hàm `svc_nilm_*`, mỗi hàm khóa tối đa 50 ms.
+- Vòng sự kiện NILM (4 × `proto_nilm_ev_t`, trong svc_nilm) → T_Comm qua `svc_nilm_pop_event()`.
+- Ảnh chụp thiết bị đang chạy → T_UI qua `svc_nilm_view()`.
 - Hằng số hiệu chuẩn: chép trong vùng tới hạn qua `svc_calib_get()`.
 - Hàng đợi yêu cầu lưu → T_Storage.
 - Cờ nút bấm → T_UI.
 - Báo sống (`alive_beat`) → T_Super.
-- v2 thêm qMeas → T_NILM.
+- v2 còn thiếu: lưu kWh theo thiết bị (T_Storage 10 phút, ghi khẩn khi mất điện).
 
 ## 7. Build và kiểm tra
 

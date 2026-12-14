@@ -7,8 +7,8 @@ Quy tắc và cách đọc: `docs/04_QuyTac_Firmware.md`.
 
 ```
 size_report: Debug/NILM_FW.elf
-  Flash:  52172 / 57344 B (91.0 %), kết thúc 0x0800CBCC (vùng lưu trữ từ 0x0800F000)
-  RAM  :  16120 / 16384 B (98.4 %): .data 20, .bss 15072, ._user_heap_stack 1024
+  Flash:  59076 / 61440 B (96.2 %), kết thúc 0x0800E6C4 (vùng lưu trữ từ 0x0800F000)
+  RAM  :  18672 / 19456 B (96.0 %): .data 20, .bss 17624, ._user_heap_stack 1024
 PASS
 ```
 
@@ -54,6 +54,7 @@ PASS
 | services | `svc_cli.h` | Bảng lệnh văn bản qua UART PC: mỗi lệnh 1 dòng, trả lời 1 dòng "OK …" hoặc "ERR <mã> <tên>" | T_Comm (svc_comm); app_main (set_threads, trước khi RTOS chạy) | không giữ trạng thái riêng ngoài bảng thread (ghi 1 lần lúc khởi động); đọc số liệu các service |
 | services | `svc_comm.h` | Vòng lặp T_Comm: truyền nhận UART với PC, tách khung nhị phân và dòng lệnh, gửi luồng đo | T_Comm (task); ngắt USART1/DMA (qua bsp_uart, chỉ đặt cờ); T_Measure (notify_stream); T_Comm khác: không có | q_stream (app_main tạo, T_Measure ghi, T_Comm đọc); s_stats từng trường 32 bit đọc không khóa; bộ đệm nhận/gửi chỉ T_Comm dùng |
 | services | `svc_meas.h` | Vòng lặp T_Measure: mỗi 20 ms xử lý 64 cặp mẫu ADC → MeasFrame; xử lý khung REPLAY_IN | T_Measure (task); ngắt DMA1_Channel1 (qua bsp_adc, chỉ đặt cờ); T_Comm (replay, set_stream); T_UI, T_Comm (latest, stats) | s_latest, s_latest_raw ghi/đọc trong taskENTER_CRITICAL; s_stats từng trường 32 bit đọc không khóa; trạng thái replay chỉ T_Comm dùng |
+| services | `svc_nilm.h` | Nhận dạng thiết bị: vòng lặp T_NILM (Decimator → Nilm), tập học, vòng sự kiện, ảnh chụp cho OLED | app_main (bind, init trước RTOS); T_NILM (svc_nilm_task); T_Comm (lệnh CLI, pop_event); T_UI (view); T_Storage (lock/train_locked/unlock khi ghi tập học, Task 7) | tập học, kNN, trạng thái Nilm, vòng sự kiện và số đếm nằm sau 1 mutex (kế thừa ưu tiên, app_main tạo tĩnh). Mọi hàm (trừ bind, init, task) khóa tối đa NILM_LOCK_MS rồi mở |
 | services | `svc_pzem.h` | Vòng lặp T_Pzem: mỗi PZEM_PERIOD_MS hỏi PZEM-004T qua USART3, đổi ra MeasFrame (src PZEM) | T_Pzem (task); ngắt USART3 (qua bsp_uart, chỉ đặt cờ); T_Comm (enable, latest, stats); T_UI (latest) | s_latest + s_t_ms ghi/đọc trong taskENTER_CRITICAL; s_enabled, s_stats đọc không khóa |
 | services | `svc_storage.h` | Lưu hiệu chuẩn vào flash nội (2 trang A/B ghi luân phiên), vòng lặp T_Storage | app_main_init (load_calib qua svc_calib_init, trước RTOS); T_Comm (request_save_calib); T_Storage (svc_storage_task) | q_storage (app_main tạo); s_seq, s_next_slot chỉ T_Storage ghi sau khi RTOS chạy; s_stats đọc không khóa (từng trường 32 bit) |
 | services | `svc_ui.h` | Vòng lặp T_UI: vẽ OLED mỗi UI_PERIOD_MS, nút Chọn đổi trang (TONG → CHAN DOAN → HE THONG) | T_UI (task); ngắt EXTI15_10 (qua bsp_io, chỉ đặt cờ); T_Comm (stats) | chỉ đọc số liệu service qua các hàm …_latest, …_stats; s_stats từng trường 32 bit đọc không khóa |
@@ -212,7 +213,7 @@ Hàm public:
 - **Gọi từ:** svc_comm (T_Comm) gửi MEAS/CAPTURE/REPLAY_OUT, nhận REPLAY_IN
 - **Dùng chung:** không có trạng thái tĩnh; mỗi bộ đọc là một proto_rx_t do bên gọi giữ
 - **Lỗi:** len > 256 → PROTO_RX_ERR_LEN; sai CRC → PROTO_RX_ERR_CRC; cả hai tự quay về tìm A5; khung dở dang: bên gọi gọi proto_rx_reset() khi quá COMM_RX_TIMEOUT_MS
-- **Hằng số:** PROTO_HDR_LEN, PROTO_CRC_LEN, PROTO_MAX_PAYLOAD, PROTO_T_*, PROTO_REPLAY_OUT_LEN
+- **Hằng số:** PROTO_HDR_LEN, PROTO_CRC_LEN, PROTO_MAX_PAYLOAD, PROTO_T_*, PROTO_REPLAY_OUT_LEN, PROTO_NILM_*
 - **Cách thử:** test_common.c (proto_*); python/nilm_proto.py dùng cùng định dạng, tools gửi rác: nilm_uart.py fuzz
 
 Hàm public:
@@ -683,16 +684,16 @@ Hàm public:
 ### `App/services/svc_meas.h` — Vòng lặp T_Measure: mỗi 20 ms xử lý 64 cặp mẫu ADC → MeasFrame; xử lý khung REPLAY_IN
 
 - **Lớp:** services
-- **Vào/Ra:** vào nửa bộ đệm DMA (bsp_adc) + hiệu chuẩn (svc_calib); ra MeasFrame mới nhất, hàng đợi luồng q_stream (khi bật "stream"), svc_capture; replay: 256 B (64 × u16 V, u16 I) → 84 B REPLAY_OUT
+- **Vào/Ra:** vào nửa bộ đệm DMA (bsp_adc) + hiệu chuẩn (svc_calib); ra MeasFrame mới nhất, hàng đợi luồng q_stream (khi bật "stream"), mọi khung vào q_meas cho T_NILM, svc_capture; replay: 256 B (64 × u16 V, u16 I) → 84 B REPLAY_OUT
 - **Gọi từ:** T_Measure (task); ngắt DMA1_Channel1 (qua bsp_adc, chỉ đặt cờ); T_Comm (replay, set_stream); T_UI, T_Comm (latest, stats)
 - **Dùng chung:** s_latest, s_latest_raw ghi/đọc trong taskENTER_CRITICAL; s_stats từng trường 32 bit đọc không khóa; trạng thái replay chỉ T_Comm dùng
-- **Lỗi:** ADC không chạy → stats.start_err ≠ 0, task vẫn báo sống; quá MEAS_WAIT_MS không có ngắt → timeouts++; hai nửa cùng xong (task trễ > 20 ms) → overruns++; hàng đợi đầy → stream_drops++
+- **Lỗi:** ADC không chạy → stats.start_err ≠ 0, task vẫn báo sống; quá MEAS_WAIT_MS không có ngắt → timeouts++; hai nửa cùng xong (task trễ > 20 ms) → overruns++; hàng đợi đầy → stream_drops++ / nilm_drops++
 - **Hằng số:** MEAS_N_PER_FRAME, MEAS_FRAME_MS, MEAS_WAIT_MS, PROTO_REPLAY_OUT_LEN
 - **Cách thử:** "meas", "raw", "stat"; nilm_uart.py replay so từng bit với python/dsp_ref.py
 
 Hàm public:
 
-- `void svc_meas_bind(osMessageQueueId_t q_stream);` — Nhận hàng đợi luồng MeasFrame (T_Measure → T_Comm). Gọi 1 lần từ app_main trước khi RTOS chạy.
+- `void svc_meas_bind(osMessageQueueId_t q_stream, osMessageQueueId_t q_meas);` — Nhận hàng đợi luồng MeasFrame (T_Measure → T_Comm, khi bật "stream") và qMeas (mọi khung → T_NILM). Gọi 1 lần từ app_main trước khi RTOS chạy.
 - `void svc_meas_task(void *arg);` — Thân task T_Measure
 - `void svc_meas_latest(MeasFrame *m);` — Chép MeasFrame mới nhất (flags = 0 nếu chưa có khung nào)
 - `void svc_meas_latest_raw(dsp_frame_out_t *o);` — Chép kết quả DSP thô (đơn vị LSB) của khung mới nhất
@@ -700,6 +701,34 @@ Hàm public:
 - `void svc_meas_set_stream(bool on);` — Bật/tắt gửi từng MeasFrame qua hàng đợi luồng
 - `bool svc_meas_streaming(void);` — true nếu đang bật luồng
 - `APP_MUST_CHECK app_err_t svc_meas_replay(const uint8_t *in, uint16_t len, uint16_t seq, uint8_t *out, uint16_t cap);` — Xử lý 1 khung REPLAY_IN (in: len = 256 B, 64 × {u16 V, u16 I} LE) bằng bộ DSP riêng, hiệu chuẩn đang dùng. seq = 0 thì khởi tạo lại bộ DSP replay. Ghi PROTO_REPLAY_OUT_LEN byte vào out. APP_ERR_PARAM nếu len sai hoặc cap < PROTO_REPLAY_OUT_LEN. Chỉ gọi từ T_Comm.
+
+### `App/services/svc_nilm.h` — Nhận dạng thiết bị: vòng lặp T_NILM (Decimator → Nilm), tập học, vòng sự kiện, ảnh chụp cho OLED
+
+- **Lớp:** services
+- **Vào/Ra:** vào MeasFrame 50 Hz qua hàng đợi qMeas (T_Measure gửi mọi khung); ra quyết định BẬT/TẮT trong vòng sự kiện NILM_EV_RING × proto_nilm_ev_t (T_Comm lấy), ảnh chụp svc_nilm_view_t (T_UI), số đếm (lệnh "nilm")
+- **Gọi từ:** app_main (bind, init trước RTOS); T_NILM (svc_nilm_task); T_Comm (lệnh CLI, pop_event); T_UI (view); T_Storage (lock/train_locked/unlock khi ghi tập học, Task 7)
+- **Dùng chung:** tập học, kNN, trạng thái Nilm, vòng sự kiện và số đếm nằm sau 1 mutex (kế thừa ưu tiên, app_main tạo tĩnh). Mọi hàm (trừ bind, init, task) khóa tối đa NILM_LOCK_MS rồi mở
+- **Lỗi:** khóa quá hạn → APP_ERR_TIMEOUT (T_NILM: lock_timeouts++, bỏ khung, Decimator tự gom lại); vòng sự kiện đầy → bỏ sự kiện cũ nhất, ev_lost++; học không có sự kiện BẬT trong NILM_LEARN_TIMEOUT_MS → hủy, learn_timeouts++
+- **Hằng số:** NILM_QUEUE_DEPTH, NILM_WAIT_MS, NILM_LOCK_MS, NILM_LEARN_TIMEOUT_MS, NILM_EV_RING, NILM_VIEW_RUN (app_config.h); PROTO_NILM_* (proto.h)
+- **Cách thử:** thuật toán thử trên PC (host_test.py: nilm_vec_*); trên mạch: lệnh "nilm", "learn" (Task 7), "stat" xem nilm_drop; so quyết định với python/nilm_eval.py board (Task 9)
+
+Hàm public:
+
+- `void svc_nilm_bind(osMessageQueueId_t q_meas, osMutexId_t mtx);` — Nhận hàng đợi qMeas (MeasFrame) và mutex NILM. Gọi 1 lần từ app_main trước khi RTOS chạy.
+- `void svc_nilm_init(void);` — Tập học rỗng, trạng thái chạy xóa. Gọi 1 lần trước khi RTOS chạy (Task 7 thêm nạp tập học từ flash).
+- `void svc_nilm_task(void *arg);` — Vòng lặp T_NILM: chờ khung, fit lại khi tập học đổi, hủy học quá hạn, Decimator → Nilm → vòng sự kiện
+- `APP_MUST_CHECK app_err_t svc_nilm_add(const char *name, const int32_t x[3]);` — Thêm 1 mẫu học x = (|ΔP| 0,1 W, |ΔQ| 0,1 var, |Δh3| mA) cho lớp name; T_NILM fit lại ở khung kế tiếp. Lỗi của nilm_train_add (PARAM/RANGE/FULL) hoặc APP_ERR_TIMEOUT.
+- `APP_MUST_CHECK app_err_t svc_nilm_clear(void);` — Xóa tập học và trạng thái chạy (chưa ghi flash)
+- `APP_MUST_CHECK app_err_t svc_nilm_reset(void);` — Chỉ xóa trạng thái chạy (Decimator, Nilm, lượt học); giữ tập học
+- `APP_MUST_CHECK app_err_t svc_nilm_learn(const char *name);` — Học ở sự kiện BẬT kế tiếp với tên name; NULL hoặc "" = hủy học. APP_ERR_PARAM: tên sai luật; APP_ERR_FULL: tập học đã đủ mẫu hoặc cần lớp mới khi đã đủ lớp.
+- `APP_MUST_CHECK app_err_t svc_nilm_status(svc_nilm_status_t *st);` — Chép số đếm và tình trạng tập học vào st
+- `APP_MUST_CHECK app_err_t svc_nilm_view(svc_nilm_view_t *v);` — Chép ảnh chụp cho trang OLED vào v
+- `APP_MUST_CHECK app_err_t svc_nilm_class(uint8_t cls, char name[NILM_NAME_LEN], uint8_t *count);` — Tên và số mẫu của lớp cls; APP_ERR_RANGE khi cls ≥ số lớp
+- `bool svc_nilm_pop_event(proto_nilm_ev_t *ev);` — Lấy sự kiện cũ nhất khỏi vòng sự kiện; false khi rỗng hoặc khóa quá hạn
+- `void svc_nilm_drop_events(void);` — Bỏ mọi sự kiện đang chờ (T_Comm gọi khi không gửi sự kiện lên PC)
+- `APP_MUST_CHECK app_err_t svc_nilm_lock(uint32_t timeout_ms);` — Khóa mutex NILM (chỉ svc_storage dùng khi ghi tập học); APP_ERR_TIMEOUT khi quá hạn, APP_ERR_STATE khi chưa bind
+- `void svc_nilm_unlock(void);` — Mở mutex NILM sau svc_nilm_lock thành công
+- `const nilm_train_t *svc_nilm_train_locked(void);` — Tập học; chỉ đọc khi đang giữ khóa (giữa svc_nilm_lock và svc_nilm_unlock)
 
 ### `App/services/svc_pzem.h` — Vòng lặp T_Pzem: mỗi PZEM_PERIOD_MS hỏi PZEM-004T qua USART3, đổi ra MeasFrame (src PZEM)
 
@@ -792,12 +821,13 @@ Hàm public:
 |---|---|---|---|---|
 | T_Measure | `svc_meas_task` | osPriorityAboveNormal | 192 | 768 |
 | T_Comm | `svc_comm_task` | osPriorityNormal | 224 | 896 |
+| T_NILM | `svc_nilm_task` | osPriorityNormal | 192 | 768 |
 | T_Pzem | `svc_pzem_task` | osPriorityBelowNormal | 128 | 512 |
 | T_UI | `svc_ui_task` | osPriorityLow | 192 | 768 |
 | T_Storage | `svc_storage_task` | osPriorityLow | 128 | 512 |
 | T_Super | `app_supervisor_task` | osPriorityHigh | 96 | 384 |
 
-Tổng ngăn xếp task: 3840 B.
+Tổng ngăn xếp task: 4608 B.
 
 ## 5. Hằng số (App/config/app_config.h)
 
@@ -867,6 +897,12 @@ Tổng ngăn xếp task: 3840 B.
 | `NILM_TRAIN_MAX` | `64U` | tập học tối đa 64 mẫu … |
 | `NILM_CLASS_MAX` | `8U` | … 8 lớp … |
 | `NILM_NAME_LEN` | `12U` | … tên ≤ 11 ký tự [a-z0-9_] + '\0' |
+| `NILM_QUEUE_DEPTH` | `4U` | hàng đợi qMeas T_Measure → T_NILM: 4 khung = 80 ms |
+| `NILM_WAIT_MS` | `100U` | T_NILM chờ khung tối đa chừng này rồi báo sống |
+| `NILM_LOCK_MS` | `50U` | chờ mutex NILM tối đa (T_NILM quá hạn thì bỏ khung) |
+| `NILM_LEARN_TIMEOUT_MS` | `60000U` | lệnh learn: không có sự kiện BẬT trong 60 s thì hủy |
+| `NILM_EV_RING` | `4U` | vòng sự kiện chờ T_Comm gửi PC (đầy thì bỏ cũ nhất) |
+| `NILM_VIEW_RUN` | `4U` | số thiết bị đang chạy chép cho trang OLED |
 | `PZEM_ADDR_DEFAULT` | `0xF8U` | địa chỉ chung của PZEM (Modbus) |
 | `PZEM_BAUD` | `9600U` |  |
 

@@ -23,6 +23,7 @@
 #include "svc_cli.h"
 #include "svc_comm.h"
 #include "svc_meas.h"
+#include "svc_nilm.h"
 #include "svc_pzem.h"
 #include "svc_storage.h"
 #include "svc_ui.h"
@@ -49,6 +50,9 @@ static StaticQueue_t s_q_stream_cb;
 static uint8_t s_q_stream_buf[COMM_STREAM_DEPTH * sizeof(MeasFrame)];
 static StaticQueue_t s_q_storage_cb;
 static uint8_t s_q_storage_buf[STORAGE_QUEUE_DEPTH];
+static StaticQueue_t s_q_meas_cb;
+static uint8_t s_q_meas_buf[NILM_QUEUE_DEPTH * sizeof(MeasFrame)];
+static StaticSemaphore_t s_mtx_nilm_cb;
 
 static uint32_t s_boot_tx_err;   /* gửi dòng khởi động lỗi (chưa cắm PC thì vẫn chạy tiếp); xem bằng debugger */
 
@@ -80,6 +84,7 @@ void app_main_init(void)
     bsp_wdg_init();
     bsp_wdg_refresh();
     svc_calib_init();      /* đọc flash (svc_storage), chưa cần RTOS */
+    svc_nilm_init();       /* tập học rỗng (Task 7: nạp trang 62), chưa cần RTOS */
     boot_banner();
 }
 
@@ -104,9 +109,19 @@ void app_main_create_tasks(void)
                                             s_q_stream_buf, sizeof s_q_stream_buf);
     osMessageQueueId_t q_storage = queue_new("q_storage", STORAGE_QUEUE_DEPTH, 1U, &s_q_storage_cb,
                                              s_q_storage_buf, sizeof s_q_storage_buf);
-    svc_meas_bind(q_stream);
+    osMessageQueueId_t q_meas = queue_new("q_meas", NILM_QUEUE_DEPTH, sizeof(MeasFrame), &s_q_meas_cb,
+                                          s_q_meas_buf, sizeof s_q_meas_buf);
+    osMutexAttr_t ma = {0};
+    ma.name = "m_nilm";
+    ma.attr_bits = osMutexPrioInherit;      /* T_UI (Low) giữ khóa không chặn T_NILM lâu */
+    ma.cb_mem = &s_mtx_nilm_cb;
+    ma.cb_size = sizeof(StaticSemaphore_t);
+    osMutexId_t mtx_nilm = osMutexNew(&ma);
+    APP_ASSERT(mtx_nilm != NULL);
+    svc_meas_bind(q_stream, q_meas);
     svc_comm_bind(q_stream);
     svc_storage_bind(q_storage);
+    svc_nilm_bind(q_meas, mtx_nilm);
 
     uint32_t off = 0;
     for (uint8_t k = 0; k < APP_TASK_COUNT; k++) {
