@@ -10,6 +10,8 @@ from __future__ import annotations
 import argparse
 import csv
 import random
+import re
+import struct
 import sys
 import time
 from collections import deque
@@ -18,6 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import nilm_proto as proto  # noqa: E402
 import nilm_ref as n  # noqa: E402
 
 MATCH_MS = 2000             # sự kiện phát hiện khớp nhãn nếu lệch ≤ 2 s
@@ -194,7 +197,8 @@ def format_report(r: Report) -> str:
 # ---------------------------------------------------------------- vector cho bản C
 VEC_CONSTS = ("DEC_N", "WIN_N", "EV_TRIG_DW", "EV_MIN_DW", "EV_STABLE_RANGE_DW", "EV_TIMEOUT_N", "EV_TRIG_H3",
               "EV_MIN_H3", "OFF_RES_H3", "BASE_DRIFT_DW", "BASE_DRIFT_H3", "KNN_K", "Z_SCALE", "REJECT_MULT",
-              "TRACK_N", "SMPS_P_PER_H3", "Q_FCORR_K", "F_MIN_CHZ", "F_MAX_CHZ", "FLAG_VALID")
+              "TRACK_N", "SMPS_P_PER_H3", "Q_FCORR_K", "F_MIN_CHZ", "F_MAX_CHZ", "FLAG_VALID",
+              "FEAT_MAX", "TRAIN_MAX", "CLASS_MAX", "NAME_LEN")
 FRAME_KEYS = ("seq", "t_ms", "p_dW", "q_dvar", "h3_mA", "i_mA", "f_cHz", "flags")
 
 
@@ -220,6 +224,38 @@ def fitted_knn(data_dir: Path) -> tuple[n.Knn, list]:
     k = n.Knn()
     k.fit(train)
     return k, train
+
+
+NAME_RE = re.compile(r"[a-z0-9_]{1,%d}" % (n.NAME_LEN - 1))
+
+
+def train_bytes(train: list[tuple[tuple[int, int, int], str]]) -> bytes:
+    """Ảnh 612 B của nilm_train_t (bản C, little-endian): n u8 | n_cls u8 | 0 u16 | CLASS_MAX × tên NAME_LEN B (đệm 0,
+    lớp theo thứ tự xuất hiện) | TRAIN_MAX × {dp u16, dq u16, dh3 u16, cls u8, 0 u8}; chỗ chưa dùng toàn 0.
+    ValueError nếu quá TRAIN_MAX mẫu hoặc CLASS_MAX lớp, tên sai luật [a-z0-9_]{1,11}, đặc trưng ngoài 0…FEAT_MAX."""
+    names: list[str] = []
+    for _, lb in train:
+        if lb not in names:
+            names.append(lb)
+    if len(train) > n.TRAIN_MAX or len(names) > n.CLASS_MAX:
+        raise ValueError(f"tập học {len(train)} mẫu / {len(names)} lớp vượt {n.TRAIN_MAX} / {n.CLASS_MAX}")
+    out = bytearray(4 + n.CLASS_MAX * n.NAME_LEN + n.TRAIN_MAX * 8)
+    struct.pack_into("<BBH", out, 0, len(train), len(names), 0)
+    for i, nm in enumerate(names):
+        if not NAME_RE.fullmatch(nm):
+            raise ValueError(f"tên lớp sai luật: {nm!r}")
+        out[4 + i * n.NAME_LEN:4 + i * n.NAME_LEN + len(nm)] = nm.encode("ascii")
+    base = 4 + n.CLASS_MAX * n.NAME_LEN
+    for i, (x, lb) in enumerate(train):
+        if any(not 0 <= v <= n.FEAT_MAX for v in x):
+            raise ValueError(f"đặc trưng ngoài 0…{n.FEAT_MAX}: {x}")
+        struct.pack_into("<HHHBB", out, base + 8 * i, x[0], x[1], x[2], names.index(lb), 0)
+    return bytes(out)
+
+
+def train_crc(train: list[tuple[tuple[int, int, int], str]]) -> int:
+    """CRC16-MODBUS của train_bytes: so với crc=0x… mà lệnh `nilm` của mạch in ra."""
+    return proto.crc16_modbus(train_bytes(train))
 
 
 def _s_line(smp: n.Sample) -> str:

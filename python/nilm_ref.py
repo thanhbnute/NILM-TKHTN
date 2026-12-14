@@ -159,11 +159,20 @@ KNN_K = 3
 Z_SCALE = 256               # z-score nhân 256 (để giữ số nguyên)
 REJECT_MULT = 3             # ngưỡng loại bỏ = 3 × khoảng cách TB trong cùng lớp (docs/00 B4.4)
 I32_MAX = (1 << 31) - 1
+FEAT_MAX = 65535            # bản C lưu đặc trưng u16: kẹp ở đây (dữ liệu thật |ΔP| lớn nhất ≈ 14.000 dW)
+TRAIN_MAX = 64              # tập học của bản C: tối đa 64 mẫu …
+CLASS_MAX = 8               # … 8 lớp …
+NAME_LEN = 12               # … tên ≤ 11 ký tự + '\0'
+
+
+def feat3(p: int, q: int, h3: int) -> tuple[int, int, int]:
+    """(|p|, |q|, |h3|) kẹp ở FEAT_MAX: giống nilm_feat3 của bản C."""
+    return min(abs(p), FEAT_MAX), min(abs(q), FEAT_MAX), min(abs(h3), FEAT_MAX)
 
 
 def features(e: Event) -> tuple[int, int, int]:
-    """(|ΔP|, |ΔQ|, |Δh3|): cùng dạng cho sự kiện bật và tắt."""
-    return abs(e.dp), abs(e.dq), abs(e.dh3)
+    """(|ΔP|, |ΔQ|, |Δh3|) kẹp ở FEAT_MAX: cùng dạng cho sự kiện bật và tắt."""
+    return feat3(e.dp, e.dq, e.dh3)
 
 
 class Knn:
@@ -293,11 +302,13 @@ class Nilm:
         return self.det.after[2] - self.base[2] - rest > OFF_RES_H3
 
     def _nearest(self, x: tuple[int, int, int]) -> tuple[str, int]:
+        """Thiết bị đang chạy gần x nhất (chỉ gọi khi running khác rỗng). Bắt đầu từ thiết bị đầu tiên chứ không từ
+        I32_MAX: tập học suy biến (std = 1) cho khoảng cách z > I32_MAX, trước đây trả "" rồi văng KeyError."""
         zx = self.knn.z(x)
-        best, best_d = "", I32_MAX
+        best, best_d = "", -1
         for name, r in self.running.items():
-            d = self.knn.dist_z(zx, self.knn.z((abs(r.p), abs(r.q), abs(r.h3))))
-            if d < best_d:
+            d = self.knn.dist_z(zx, self.knn.z(feat3(r.p, r.q, r.h3)))
+            if best_d < 0 or d < best_d:
                 best, best_d = name, d
         return best, best_d
 
