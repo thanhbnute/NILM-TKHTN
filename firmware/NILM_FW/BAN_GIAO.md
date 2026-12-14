@@ -42,6 +42,7 @@ PASS
 | dsp | `dsp_isqrt.h` | Căn bậc hai nguyên của số 64 bit (lấy phần nguyên, không dùng float) | dsp_power (RMS), dsp_frame (biên độ hài) | không có trạng thái |
 | dsp | `dsp_offset.h` | Ước lượng mức một chiều (VMID) của một kênh ADC bằng IIR trên trung bình mỗi khung | dsp_frame (mỗi kênh một dsp_offset_t) | trạng thái nằm trong dsp_offset_t do bên gọi giữ |
 | dsp | `dsp_power.h` | Cộng dồn ΣV², ΣI², ΣV·I, ΣV(trễ 90°)·I trên một khung và bù pha PHASECAL | dsp_frame | trạng thái nằm trong dsp_power_acc_t do bên gọi giữ |
+| nilm | `nilm_core.h` | Ghép Detector với kNN: thiết bị đang chạy, mức nền, nguồn xung, học từ sự kiện bật kế tiếp | svc_nilm (T_NILM) và test; bản Python: Nilm trong python/nilm_ref.py (phần học chỉ có ở bản C) | nilm_core_t, nilm_knn_t, nilm_train_t do bên gọi giữ (svc_nilm giữ sau mutex) |
 | nilm | `nilm_dec.h` | Decimator: 5 MeasFrame VALID liên tiếp → 1 mẫu 10 Hz (Q đã hiệu chỉnh theo tần số) | nilm_core (và test); bản Python: Decimator trong python/nilm_ref.py | trạng thái nằm trong nilm_dec_t do bên gọi giữ |
 | nilm | `nilm_det.h` | Phát hiện sự kiện bật/tắt: so trung vị 1 s trước QUÁ_ĐỘ với trung vị 1 s khi đã ổn định | nilm_core (và test); bản Python: Detector trong python/nilm_ref.py (FSM docs/00 B3.2) | trạng thái nằm trong nilm_det_t do bên gọi giữ |
 | nilm | `nilm_knn.h` | kNN (k = 3) trên z-score × 256 của (\|ΔP\|, \|ΔQ\|, \|Δh3\|), ngưỡng loại bỏ chung và theo lớp | nilm_core (và test); bản Python: Knn trong python/nilm_ref.py | nilm_knn_t do bên gọi giữ; phải fit lại mỗi khi tập học đổi (classify trả -1 nếu n lệch) |
@@ -486,6 +487,22 @@ Hàm public:
 - `void dsp_power_push(dsp_power_acc_t *a, int32_t v, int32_t i, int32_t v_q);` — Cộng một mẫu: v (đã bù pha), i, v_q = v đã bù pha của 1/4 chu kỳ trước
 - `void dsp_power_result(const dsp_power_acc_t *a, dsp_power_res_t *r);` — Tính RMS, P, Q của các mẫu đã cộng
 - `int32_t dsp_power_phase_interp(int32_t v_prev, int32_t v_now, int16_t k_q14);` — PHASECAL kiểu EmonLib: v' = v_prev + k·(v_now − v_prev), k Q14 trong [0; 2): 0 = trễ 1 mẫu, 16384 = giữ nguyên, > 16384 = ngoại suy, làm sớm áp tới gần 1 mẫu (5,6° ở 50 Hz). Pha thêm vào áp: atan2(−(1−k)·sin ω, k + (1−k)·cos ω), ω = 2π·50/3200; biên độ |k + (1−k)·e^(−jω)|.
+
+### `App/nilm/nilm_core.h` — Ghép Detector với kNN: thiết bị đang chạy, mức nền, nguồn xung, học từ sự kiện bật kế tiếp
+
+- **Lớp:** nilm
+- **Vào/Ra:** mẫu 10 Hz → quyết định BẬT/TẮT kèm lớp (−1 = không xác định); khi đang học: sự kiện BẬT thành mẫu học
+- **Gọi từ:** svc_nilm (T_NILM) và test; bản Python: Nilm trong python/nilm_ref.py (phần học chỉ có ở bản C)
+- **Dùng chung:** nilm_core_t, nilm_knn_t, nilm_train_t do bên gọi giữ (svc_nilm giữ sau mutex)
+- **Lỗi:** học lỗi (tập học đầy) → hủy lượt học, phân lớp như thường
+- **Hằng số:** NILM_EV_MIN_DW, NILM_EV_MIN_H3, NILM_SMPS_P_PER_H3, NILM_OFF_RES_H3, NILM_BASE_DRIFT_DW, NILM_BASE_DRIFT_H3, NILM_TRACK_N (app_config.h)
+- **Cách thử:** test_nilm.c (nilm_core_*), test_nilm_vectors.c (nilm_vec_core: mọi quyết định khớp từng bit với Python)
+
+Hàm public:
+
+- `void nilm_core_init(nilm_core_t *c);` — Xóa trạng thái: không thiết bị nào chạy, chưa có nền, không học
+- `void nilm_core_learn(nilm_core_t *c, const char *name);` — Học ở sự kiện BẬT kế tiếp với tên name (đã kiểm bằng nilm_train_name_ok); NULL hoặc "" = hủy học
+- `bool nilm_core_push(nilm_core_t *c, nilm_knn_t *k, nilm_train_t *t, const nilm_sample_t *s, nilm_decision_t *d);` — Nhận một mẫu 10 Hz; true khi có quyết định (*d hợp lệ). Khi học được, t thêm 1 mẫu và k được fit lại.
 
 ### `App/nilm/nilm_dec.h` — Decimator: 5 MeasFrame VALID liên tiếp → 1 mẫu 10 Hz (Q đã hiệu chỉnh theo tần số)
 
