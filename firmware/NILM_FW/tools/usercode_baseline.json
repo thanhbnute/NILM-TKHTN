@@ -1,0 +1,328 @@
+{
+ "Core/Inc/FreeRTOSConfig.h": {
+  "blocks": {
+   "1": "\n#define configASSERT( x ) if ((x) == 0) {taskDISABLE_INTERRUPTS(); for( ;; );}\n",
+   "Defines": "\n/* Section where parameter definitions can be added (for instance, to override default ones in FreeRTOS.h) */\n",
+   "Header": "\n/*\n * FreeRTOS Kernel V10.3.1\n * Copyright (C) 2017 Amazon.com, Inc. or its affiliates.  All Rights Reserved.\n *\n * Permission is hereby granted, free of charge, to any person obtaining a copy of\n * this software and associated documentation files (the \"Software\"), to deal in\n * the Software without restriction, including without limitation the rights to\n * use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of\n * the Software, and to permit persons to whom the Software is furnished to do so,\n * subject to the following conditions:\n *\n * The above copyright notice and this permission notice shall be included in all\n * copies or substantial portions of the Software.\n *\n * THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS\n * FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR\n * COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER\n * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN\n * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n *\n * http://www.FreeRTOS.org\n * http://aws.amazon.com/freertos\n *\n * 1 tab == 4 spaces!\n */\n",
+   "Includes": "\n/* Section where include file can be added */\n"
+  },
+  "outside_sha": "c7788f5fe102501a702e3a0dfe6ed6839b33098967554e53ba8f4aa1aee89cda"
+ },
+ "Core/Inc/adc.h": {
+  "blocks": {
+   "Header": "\n/**\n  ******************************************************************************\n  * @file    adc.h\n  * @brief   This file contains all the function prototypes for\n  *          the adc.c file\n  ******************************************************************************\n  * @attention\n  *\n  * Copyright (c) 2026 STMicroelectronics.\n  * All rights reserved.\n  *\n  * This software is licensed under terms that can be found in the LICENSE file\n  * in the root directory of this software component.\n  * If no LICENSE file comes with this software, it is provided AS-IS.\n  *\n  ******************************************************************************\n  */\n",
+   "Includes": "\n\n",
+   "Private defines": "\n\n",
+   "Prototypes": "\n\n"
+  },
+  "outside_sha": "a63b7f3836ab1cdccb09044b70a5d00f3e32f53541056cb6832f6aaa47de8f5b"
+ },
+ "Core/Inc/dma.h": {
+  "blocks": {
+   "Header": "\n/**\n  ******************************************************************************\n  * @file    dma.h\n  * @brief   This file contains all the function prototypes for\n  *          the dma.c file\n  ******************************************************************************\n  * @attention\n  *\n  * Copyright (c) 2026 STMicroelectronics.\n  * All rights reserved.\n  *\n  * This software is licensed under terms that can be found in the LICENSE file\n  * in the root directory of this software component.\n  * If no LICENSE file comes with this software, it is provided AS-IS.\n  *\n  ******************************************************************************\n  */\n",
+   "Includes": "\n\n",
+   "Private defines": "\n\n",
+   "Prototypes": "\n\n"
+  },
+  "outside_sha": "8f2b5ef28cc6d8602208888a2b85407d4293c9d22d232436acfa6649102762d5"
+ },
+ "Core/Inc/gpio.h": {
+  "blocks": {
+   "Header": "\n/**\n  ******************************************************************************\n  * @file    gpio.h\n  * @brief   This file contains all the function prototypes for\n  *          the gpio.c file\n  ******************************************************************************\n  * @attention\n  *\n  * Copyright (c) 2026 STMicroelectronics.\n  * All rights reserved.\n  *\n  * This software is licensed under terms that can be found in the LICENSE file\n  * in the root directory of this software component.\n  * If no LICENSE file comes with this software, it is provided AS-IS.\n  *\n  ******************************************************************************\n  */\n",
+   "Includes": "\n\n",
+   "Private defines": "\n\n",
+   "Prototypes": "\n\n"
+  },
+  "outside_sha": "8e70c8ca62ae41518daa97a5bb5ea7572cf3d80757dfc6cb7d712d2977c7b5d1"
+ },
+ "Core/Inc/i2c.h": {
+  "blocks": {
+   "Header": "\n/**\n  ******************************************************************************\n  * @file    i2c.h\n  * @brief   This file contains all the function prototypes for\n  *          the i2c.c file\n  ******************************************************************************\n  * @attention\n  *\n  * Copyright (c) 2026 STMicroelectronics.\n  * All rights reserved.\n  *\n  * This software is licensed under terms that can be found in the LICENSE file\n  * in the root directory of this software component.\n  * If no LICENSE file comes with this software, it is provided AS-IS.\n  *\n  ******************************************************************************\n  */\n",
+   "Includes": "\n\n",
+   "Private defines": "\n\n",
+   "Prototypes": "\n\n"
+  },
+  "outside_sha": "c6f581030685df823e117205d92edb645e7fa06fbd9ee4016d80ec69e4bf9b4d"
+ },
+ "Core/Inc/iwdg.h": {
+  "blocks": {
+   "Header": "\n/**\n  ******************************************************************************\n  * @file    iwdg.h\n  * @brief   This file contains all the function prototypes for\n  *          the iwdg.c file\n  ******************************************************************************\n  * @attention\n  *\n  * Copyright (c) 2026 STMicroelectronics.\n  * All rights reserved.\n  *\n  * This software is licensed under terms that can be found in the LICENSE file\n  * in the root directory of this software component.\n  * If no LICENSE file comes with this software, it is provided AS-IS.\n  *\n  ******************************************************************************\n  */\n",
+   "Includes": "\n\n",
+   "Private defines": "\n\n",
+   "Prototypes": "\n\n"
+  },
+  "outside_sha": "17055da578206897fcf2edda78e63c9e74afa0c489f2f143ddc35848b20cdd9c"
+ },
+ "Core/Inc/main.h": {
+  "blocks": {
+   "EC": "\n\n",
+   "EFP": "\n\n",
+   "EM": "\n\n",
+   "ET": "\n\n",
+   "Header": "\n/**\n  ******************************************************************************\n  * @file           : main.h\n  * @brief          : Header for main.c file.\n  *                   This file contains the common defines of the application.\n  ******************************************************************************\n  * @attention\n  *\n  * Copyright (c) 2026 STMicroelectronics.\n  * All rights reserved.\n  *\n  * This software is licensed under terms that can be found in the LICENSE file\n  * in the root directory of this software component.\n  * If no LICENSE file comes with this software, it is provided AS-IS.\n  *\n  ******************************************************************************\n  */\n",
+   "Includes": "\n\n",
+   "Private defines": "\n\n"
+  },
+  "outside_sha": "8891af8b20d1f0f61a3753bf08a7fe7ca1c7fe0c533f407fbb74f9a21c57f621"
+ },
+ "Core/Inc/stm32f1xx_hal_conf.h": {
+  "blocks": {
+   "Header": "\n/**\n  ******************************************************************************\n  * @file    stm32f1xx_hal_conf.h\n  * @brief   HAL configuration file.\n  ******************************************************************************\n  * @attention\n  *\n  * Copyright (c) 2017 STMicroelectronics.\n  * All rights reserved.\n  *\n  * This software is licensed under terms that can be found in the LICENSE file\n  * in the root directory of this software component.\n  * If no LICENSE file comes with this software, it is provided AS-IS.\n  *\n  ******************************************************************************\n  */\n"
+  },
+  "outside_sha": "92f51c1501725cdb56ee5acc067aed63fbd545e11e0bc36f42a24a47170aa17c"
+ },
+ "Core/Inc/stm32f1xx_it.h": {
+  "blocks": {
+   "EC": "\n\n",
+   "EFP": "\n\n",
+   "EM": "\n\n",
+   "ET": "\n\n",
+   "Header": "\n/**\n  ******************************************************************************\n  * @file    stm32f1xx_it.h\n  * @brief   This file contains the headers of the interrupt handlers.\n  ******************************************************************************\n  * @attention\n  *\n  * Copyright (c) 2026 STMicroelectronics.\n  * All rights reserved.\n  *\n  * This software is licensed under terms that can be found in the LICENSE file\n  * in the root directory of this software component.\n  * If no LICENSE file comes with this software, it is provided AS-IS.\n  *\n  ******************************************************************************\n  */\n",
+   "Includes": "\n\n"
+  },
+  "outside_sha": "8800fa58ef7d01e74927a2d79036e888e7534cd3c96ea4b41fa442a4707d2ede"
+ },
+ "Core/Inc/tim.h": {
+  "blocks": {
+   "Header": "\n/**\n  ******************************************************************************\n  * @file    tim.h\n  * @brief   This file contains all the function prototypes for\n  *          the tim.c file\n  ******************************************************************************\n  * @attention\n  *\n  * Copyright (c) 2026 STMicroelectronics.\n  * All rights reserved.\n  *\n  * This software is licensed under terms that can be found in the LICENSE file\n  * in the root directory of this software component.\n  * If no LICENSE file comes with this software, it is provided AS-IS.\n  *\n  ******************************************************************************\n  */\n",
+   "Includes": "\n\n",
+   "Private defines": "\n\n",
+   "Prototypes": "\n\n"
+  },
+  "outside_sha": "4718a5be462327e8c1676c0c7113cba8356a7a1b28ab9ac99953bc8692601067"
+ },
+ "Core/Inc/usart.h": {
+  "blocks": {
+   "Header": "\n/**\n  ******************************************************************************\n  * @file    usart.h\n  * @brief   This file contains all the function prototypes for\n  *          the usart.c file\n  ******************************************************************************\n  * @attention\n  *\n  * Copyright (c) 2026 STMicroelectronics.\n  * All rights reserved.\n  *\n  * This software is licensed under terms that can be found in the LICENSE file\n  * in the root directory of this software component.\n  * If no LICENSE file comes with this software, it is provided AS-IS.\n  *\n  ******************************************************************************\n  */\n",
+   "Includes": "\n\n",
+   "Private defines": "\n\n",
+   "Prototypes": "\n\n"
+  },
+  "outside_sha": "b999091e10e0e4c077e5385b699a30b91daf4d101161ecd4e7948e65a4f3d1ff"
+ },
+ "Core/Src/adc.c": {
+  "blocks": {
+   "0": "\n\n",
+   "1": "\n\n",
+   "ADC1_Init 0": "\n\n  ",
+   "ADC1_Init 1": "\n\n  ",
+   "ADC1_Init 2": "\n\n  ",
+   "ADC1_MspDeInit 0": "\n\n  ",
+   "ADC1_MspDeInit 1": "\n\n  ",
+   "ADC1_MspInit 0": "\n\n  ",
+   "ADC1_MspInit 1": "\n\n  ",
+   "ADC2_Init 0": "\n\n  ",
+   "ADC2_Init 1": "\n\n  ",
+   "ADC2_Init 2": "\n\n  ",
+   "ADC2_MspDeInit 0": "\n\n  ",
+   "ADC2_MspDeInit 1": "\n\n  ",
+   "ADC2_MspInit 0": "\n\n  ",
+   "ADC2_MspInit 1": "\n\n  ",
+   "Header": "\n/**\n  ******************************************************************************\n  * @file    adc.c\n  * @brief   This file provides code for the configuration\n  *          of the ADC instances.\n  ******************************************************************************\n  * @attention\n  *\n  * Copyright (c) 2026 STMicroelectronics.\n  * All rights reserved.\n  *\n  * This software is licensed under terms that can be found in the LICENSE file\n  * in the root directory of this software component.\n  * If no LICENSE file comes with this software, it is provided AS-IS.\n  *\n  ******************************************************************************\n  */\n"
+  },
+  "outside_sha": "3c79c600263d9611b2928457a113da57a47b58f64aea0eaf99c48178433b8e9e"
+ },
+ "Core/Src/dma.c": {
+  "blocks": {
+   "0": "\n\n",
+   "1": "\n\n",
+   "2": "\n\n",
+   "Header": "\n/**\n  ******************************************************************************\n  * @file    dma.c\n  * @brief   This file provides code for the configuration\n  *          of all the requested memory to memory DMA transfers.\n  ******************************************************************************\n  * @attention\n  *\n  * Copyright (c) 2026 STMicroelectronics.\n  * All rights reserved.\n  *\n  * This software is licensed under terms that can be found in the LICENSE file\n  * in the root directory of this software component.\n  * If no LICENSE file comes with this software, it is provided AS-IS.\n  *\n  ******************************************************************************\n  */\n"
+  },
+  "outside_sha": "e7c4c5140ec55dfe9b5ad397bfb568c59799293e424368a6727677e6941efe71"
+ },
+ "Core/Src/freertos.c": {
+  "blocks": {
+   "4": "\nvoid vApplicationStackOverflowHook(xTaskHandle xTask, signed char *pcTaskName)\n{\n   /* Run time stack overflow checking is performed if\n   configCHECK_FOR_STACK_OVERFLOW is defined to 1 or 2. This hook function is\n   called if a stack overflow is detected. */\n}\n",
+   "5": "\nvoid vApplicationMallocFailedHook(void)\n{\n   /* vApplicationMallocFailedHook() will only be called if\n   configUSE_MALLOC_FAILED_HOOK is set to 1 in FreeRTOSConfig.h. It is a hook\n   function that will get called if a call to pvPortMalloc() fails.\n   pvPortMalloc() is called internally by the kernel whenever a task, queue,\n   timer or semaphore is created. It is also called by various parts of the\n   demo application. If heap_1.c or heap_2.c are used, then the size of the\n   heap available to pvPortMalloc() is defined by configTOTAL_HEAP_SIZE in\n   FreeRTOSConfig.h, and the xPortGetFreeHeapSize() API function can be used\n   to query the size of free heap space that remains (although it does not\n   provide information on how the remaining heap might be fragmented). */\n}\n",
+   "Application": "\n\n",
+   "FunctionPrototypes": "\n\n",
+   "Header": "\n/**\n  ******************************************************************************\n  * File Name          : freertos.c\n  * Description        : Code for freertos applications\n  ******************************************************************************\n  * @attention\n  *\n  * Copyright (c) 2026 STMicroelectronics.\n  * All rights reserved.\n  *\n  * This software is licensed under terms that can be found in the LICENSE file\n  * in the root directory of this software component.\n  * If no LICENSE file comes with this software, it is provided AS-IS.\n  *\n  ******************************************************************************\n  */\n",
+   "Header_StartDefaultTask": "\n/**\n  * @brief  Function implementing the defaultTask thread.\n  * @param  argument: Not used\n  * @retval None\n  */\n",
+   "Includes": "\n\n",
+   "Init": "\n\n  ",
+   "PD": "\n\n",
+   "PM": "\n\n",
+   "PTD": "\n\n",
+   "RTOS_EVENTS": "\n  /* add events, ... */\n  ",
+   "RTOS_MUTEX": "\n  /* add mutexes, ... */\n  ",
+   "RTOS_QUEUES": "\n  /* add queues, ... */\n  ",
+   "RTOS_SEMAPHORES": "\n  /* add semaphores, ... */\n  ",
+   "RTOS_THREADS": "\n  /* add threads, ... */\n  ",
+   "RTOS_TIMERS": "\n  /* start timers, add new ones, ... */\n  ",
+   "StartDefaultTask": "\n  /* Infinite loop */\n  for(;;)\n  {\n    osDelay(1);\n  }\n  ",
+   "Variables": "\n\n"
+  },
+  "outside_sha": "f475b8cf004d61ce0d2dfd95025b4cc5debcfbf7013c68ac3ab559bec4b30020"
+ },
+ "Core/Src/gpio.c": {
+  "blocks": {
+   "0": "\n\n",
+   "1": "\n\n",
+   "2": "\n\n",
+   "Header": "\n/**\n  ******************************************************************************\n  * @file    gpio.c\n  * @brief   This file provides code for the configuration\n  *          of all used GPIO pins.\n  ******************************************************************************\n  * @attention\n  *\n  * Copyright (c) 2026 STMicroelectronics.\n  * All rights reserved.\n  *\n  * This software is licensed under terms that can be found in the LICENSE file\n  * in the root directory of this software component.\n  * If no LICENSE file comes with this software, it is provided AS-IS.\n  *\n  ******************************************************************************\n  */\n"
+  },
+  "outside_sha": "a6d446c2ef9012627841c9d01fc7192c85ecb168b626a6b8c4679e4db001fe74"
+ },
+ "Core/Src/i2c.c": {
+  "blocks": {
+   "0": "\n\n",
+   "1": "\n\n",
+   "Header": "\n/**\n  ******************************************************************************\n  * @file    i2c.c\n  * @brief   This file provides code for the configuration\n  *          of the I2C instances.\n  ******************************************************************************\n  * @attention\n  *\n  * Copyright (c) 2026 STMicroelectronics.\n  * All rights reserved.\n  *\n  * This software is licensed under terms that can be found in the LICENSE file\n  * in the root directory of this software component.\n  * If no LICENSE file comes with this software, it is provided AS-IS.\n  *\n  ******************************************************************************\n  */\n",
+   "I2C1_Init 0": "\n\n  ",
+   "I2C1_Init 1": "\n\n  ",
+   "I2C1_Init 2": "\n\n  ",
+   "I2C1_MspDeInit 0": "\n\n  ",
+   "I2C1_MspDeInit 1": "\n\n  ",
+   "I2C1_MspInit 0": "\n\n  ",
+   "I2C1_MspInit 1": "\n\n  "
+  },
+  "outside_sha": "420878f2c409e2624ccef8e4300b5233cbc098d503c1c2c29e7557f4f3c5b45b"
+ },
+ "Core/Src/iwdg.c": {
+  "blocks": {
+   "0": "\n\n",
+   "1": "\n\n",
+   "Header": "\n/**\n  ******************************************************************************\n  * @file    iwdg.c\n  * @brief   This file provides code for the configuration\n  *          of the IWDG instances.\n  ******************************************************************************\n  * @attention\n  *\n  * Copyright (c) 2026 STMicroelectronics.\n  * All rights reserved.\n  *\n  * This software is licensed under terms that can be found in the LICENSE file\n  * in the root directory of this software component.\n  * If no LICENSE file comes with this software, it is provided AS-IS.\n  *\n  ******************************************************************************\n  */\n",
+   "IWDG_Init 0": "\n\n  ",
+   "IWDG_Init 1": "\n\n  ",
+   "IWDG_Init 2": "\n\n  "
+  },
+  "outside_sha": "806e40eee2391a598454bbf0118e93c424b4adb78a11be4eb914f05cc6efe1e7"
+ },
+ "Core/Src/main.c": {
+  "blocks": {
+   "0": "\n\n",
+   "1": "\n\n  ",
+   "2": "\n\n  ",
+   "3": "\n  }\n  ",
+   "4": "\n\n",
+   "6": "\n  /* User can add his own implementation to report the file name and line number,\n     ex: printf(\"Wrong parameters value: file %s on line %d\\r\\n\", file, line) */\n  ",
+   "Callback 0": "\n\n  ",
+   "Callback 1": "\n\n  ",
+   "Error_Handler_Debug": "\n  /* User can add his own implementation to report the HAL error return state */\n  __disable_irq();\n  while (1)\n  {\n  }\n  ",
+   "Header": "\n/**\n  ******************************************************************************\n  * @file           : main.c\n  * @brief          : Main program body\n  ******************************************************************************\n  * @attention\n  *\n  * Copyright (c) 2026 STMicroelectronics.\n  * All rights reserved.\n  *\n  * This software is licensed under terms that can be found in the LICENSE file\n  * in the root directory of this software component.\n  * If no LICENSE file comes with this software, it is provided AS-IS.\n  *\n  ******************************************************************************\n  */\n",
+   "Includes": "\n\n",
+   "Init": "\n\n  ",
+   "PD": "\n\n",
+   "PFP": "\n\n",
+   "PM": "\n\n",
+   "PTD": "\n\n",
+   "PV": "\n\n",
+   "SysInit": "\n\n  ",
+   "WHILE": "\n  while (1)\n  {\n    "
+  },
+  "outside_sha": "813ec87be60514a439009fb27130df8f6b611c5f77fcbdf1ebbbe3b5dbfb2067"
+ },
+ "Core/Src/stm32f1xx_hal_msp.c": {
+  "blocks": {
+   "0": "\n\n",
+   "1": "\n\n",
+   "Define": "\n\n",
+   "ExternalFunctions": "\n\n",
+   "Header": "\n/**\n  ******************************************************************************\n  * @file         stm32f1xx_hal_msp.c\n  * @brief        This file provides code for the MSP Initialization\n  *               and de-Initialization codes.\n  ******************************************************************************\n  * @attention\n  *\n  * Copyright (c) 2026 STMicroelectronics.\n  * All rights reserved.\n  *\n  * This software is licensed under terms that can be found in the LICENSE file\n  * in the root directory of this software component.\n  * If no LICENSE file comes with this software, it is provided AS-IS.\n  *\n  ******************************************************************************\n  */\n",
+   "Includes": "\n\n",
+   "Macro": "\n\n",
+   "MspInit 0": "\n\n  ",
+   "MspInit 1": "\n\n  ",
+   "PFP": "\n\n",
+   "PV": "\n\n",
+   "TD": "\n\n"
+  },
+  "outside_sha": "40fb81e8318ac7008f281fc0a4033d3ab487c05cc3e35ad24fcba361f3b0f1bd"
+ },
+ "Core/Src/stm32f1xx_hal_timebase_tim.c": {
+  "blocks": {
+   "Header": "\n/**\n  ******************************************************************************\n  * @file    stm32f1xx_hal_timebase_tim.c\n  * @brief   HAL time base based on the hardware TIM.\n  ******************************************************************************\n  * @attention\n  *\n  * Copyright (c) 2026 STMicroelectronics.\n  * All rights reserved.\n  *\n  * This software is licensed under terms that can be found in the LICENSE file\n  * in the root directory of this software component.\n  * If no LICENSE file comes with this software, it is provided AS-IS.\n  *\n  ******************************************************************************\n  */\n"
+  },
+  "outside_sha": "3c6a84ed43fc550f8d2e204790d88a11530bc3d7e1cb1f9694bf43f5b57bacb4"
+ },
+ "Core/Src/stm32f1xx_it.c": {
+  "blocks": {
+   "0": "\n\n",
+   "1": "\n\n",
+   "BusFault_IRQn 0": "\n\n  ",
+   "DMA1_Channel1_IRQn 0": "\n\n  ",
+   "DMA1_Channel1_IRQn 1": "\n\n  ",
+   "DMA1_Channel4_IRQn 0": "\n\n  ",
+   "DMA1_Channel4_IRQn 1": "\n\n  ",
+   "DMA1_Channel5_IRQn 0": "\n\n  ",
+   "DMA1_Channel5_IRQn 1": "\n\n  ",
+   "DebugMonitor_IRQn 0": "\n\n  ",
+   "DebugMonitor_IRQn 1": "\n\n  ",
+   "EV": "\n\n",
+   "EXTI15_10_IRQn 0": "\n\n  ",
+   "EXTI15_10_IRQn 1": "\n\n  ",
+   "Header": "\n/**\n  ******************************************************************************\n  * @file    stm32f1xx_it.c\n  * @brief   Interrupt Service Routines.\n  ******************************************************************************\n  * @attention\n  *\n  * Copyright (c) 2026 STMicroelectronics.\n  * All rights reserved.\n  *\n  * This software is licensed under terms that can be found in the LICENSE file\n  * in the root directory of this software component.\n  * If no LICENSE file comes with this software, it is provided AS-IS.\n  *\n  ******************************************************************************\n  */\n",
+   "Includes": "\n",
+   "MemoryManagement_IRQn 0": "\n\n  ",
+   "NonMaskableInt_IRQn 0": "\n\n  ",
+   "NonMaskableInt_IRQn 1": "\n   while (1)\n  {\n  }\n  ",
+   "PD": "\n\n",
+   "PFP": "\n\n",
+   "PM": "\n\n",
+   "PV": "\n\n",
+   "TD": "\n\n",
+   "TIM4_IRQn 0": "\n\n  ",
+   "TIM4_IRQn 1": "\n\n  ",
+   "USART1_IRQn 0": "\n\n  ",
+   "USART1_IRQn 1": "\n\n  ",
+   "USART3_IRQn 0": "\n\n  ",
+   "USART3_IRQn 1": "\n\n  ",
+   "UsageFault_IRQn 0": "\n\n  ",
+   "W1_BusFault_IRQn 0": "\n    ",
+   "W1_MemoryManagement_IRQn 0": "\n    ",
+   "W1_UsageFault_IRQn 0": "\n    "
+  },
+  "outside_sha": "5b750bd973c9ab9a2e13f7e44beece80b31e22c704af15cac3adcd3f009cf72f"
+ },
+ "Core/Src/syscalls.c": {
+  "blocks": {},
+  "outside_sha": "03c06c72eafb44b499814cf9234aba57dd830f345d9b8779b5d7090e78517600"
+ },
+ "Core/Src/sysmem.c": {
+  "blocks": {},
+  "outside_sha": "ad20f7b1fa1e7c73330727747222cf2ffa3245ebf035230ee9a157545e79df95"
+ },
+ "Core/Src/system_stm32f1xx.c": {
+  "blocks": {},
+  "outside_sha": "6f13b57054f33b4dcb8f3f23fa05b2942d9dca8abd9a2a08ecde6f99693505a5"
+ },
+ "Core/Src/tim.c": {
+  "blocks": {
+   "0": "\n\n",
+   "1": "\n\n",
+   "Header": "\n/**\n  ******************************************************************************\n  * @file    tim.c\n  * @brief   This file provides code for the configuration\n  *          of the TIM instances.\n  ******************************************************************************\n  * @attention\n  *\n  * Copyright (c) 2026 STMicroelectronics.\n  * All rights reserved.\n  *\n  * This software is licensed under terms that can be found in the LICENSE file\n  * in the root directory of this software component.\n  * If no LICENSE file comes with this software, it is provided AS-IS.\n  *\n  ******************************************************************************\n  */\n",
+   "TIM3_Init 0": "\n\n  ",
+   "TIM3_Init 1": "\n\n  ",
+   "TIM3_Init 2": "\n\n  ",
+   "TIM3_MspDeInit 0": "\n\n  ",
+   "TIM3_MspDeInit 1": "\n\n  ",
+   "TIM3_MspInit 0": "\n\n  ",
+   "TIM3_MspInit 1": "\n\n  "
+  },
+  "outside_sha": "0f8f4717b9c044fb16d5d302e00d302b0dee1047b8798ac21df5eca30b1468ff"
+ },
+ "Core/Src/usart.c": {
+  "blocks": {
+   "0": "\n\n",
+   "1": "\n\n",
+   "Header": "\n/**\n  ******************************************************************************\n  * @file    usart.c\n  * @brief   This file provides code for the configuration\n  *          of the USART instances.\n  ******************************************************************************\n  * @attention\n  *\n  * Copyright (c) 2026 STMicroelectronics.\n  * All rights reserved.\n  *\n  * This software is licensed under terms that can be found in the LICENSE file\n  * in the root directory of this software component.\n  * If no LICENSE file comes with this software, it is provided AS-IS.\n  *\n  ******************************************************************************\n  */\n",
+   "USART1_Init 0": "\n\n  ",
+   "USART1_Init 1": "\n\n  ",
+   "USART1_Init 2": "\n\n  ",
+   "USART1_MspDeInit 0": "\n\n  ",
+   "USART1_MspDeInit 1": "\n\n  ",
+   "USART1_MspInit 0": "\n\n  ",
+   "USART1_MspInit 1": "\n\n  ",
+   "USART3_Init 0": "\n\n  ",
+   "USART3_Init 1": "\n\n  ",
+   "USART3_Init 2": "\n\n  ",
+   "USART3_MspDeInit 0": "\n\n  ",
+   "USART3_MspDeInit 1": "\n\n  ",
+   "USART3_MspInit 0": "\n\n  ",
+   "USART3_MspInit 1": "\n\n  "
+  },
+  "outside_sha": "c509d755838fdea0a7ddcb044f0d89402dcfca63e48e57cc054e0ddf75c660aa"
+ }
+}

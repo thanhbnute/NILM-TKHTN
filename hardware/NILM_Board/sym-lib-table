@@ -1,0 +1,5 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "NILM") (type "KiCad") (uri "${KIPRJMOD}/lib/NILM.kicad_sym") (options "") (descr "Thư viện riêng dự án NILM"))
+	(lib (name "Library") (type "KiCad") (uri "C:/Users/THANH/Downloads/Library.kicad_sym") (options "") (descr ""))
+)

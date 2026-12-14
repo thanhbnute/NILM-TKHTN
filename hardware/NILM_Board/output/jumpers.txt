@@ -1,0 +1,3 @@
+Dây nối (jumper) hàn ở MẶT LINH KIỆN, dây đồng 0,6 mm có bọc (hoặc chân linh kiện thừa).
+Toạ độ mạch (mm), gốc ở góc trên-trái, y hướng xuống. Đường đi chi tiết: NILM_LapRap_MatTren.pdf.
+Mạch này KHÔNG cần dây nối nào.

@@ -1,0 +1,17 @@
+.title KiCad schematic
+.include "E:/TK-HTN/Project-TKHTN/sim/kicad/01_KenhAp/nilm_sim.lib"
+.tran 10u 0.6 0 10u
+XG1 /L /N MAINS vpk=311 tcut=100
+V91 /S2 GND DC 0 
+R1 /V_SEC /ADC_V 180k
+XT1 /L /N /V_SEC /S2 TRAN ls=0.125
+R91 /N GND 100Meg
+D5 /ADC_V +3V3 D1N4148
+R2 /ADC_V /VMID_V 12k
+D6 GND /ADC_V D1N4148
+C9 /ADC_V GND 10n
+R5 +3V3 /VMID_V 10k
+R6 /VMID_V GND 10k
+V92 +3V3 GND DC 3.3 
+C3 /VMID_V GND 100u
+.end

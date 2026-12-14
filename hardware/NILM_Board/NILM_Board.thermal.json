@@ -1,0 +1,198 @@
+{
+  "version": 1,
+  "board": "NILM_Board.kicad_pcb",
+  "output_dir": "thermal_sim",
+  "materials": {
+    "copper_k": 398.0,
+    "dielectric_k": {
+      "dielectric 1": 0.3
+    },
+    "via_plating": 0.025,
+    "via_fill_k": 0.0,
+    "finish": "hasl",
+    "mask_k": 0.25
+  },
+  "geometry": {
+    "copper_source": "kicad",
+    "nets": {
+      "mode": "all"
+    },
+    "include_tracks": true,
+    "include_zones": true,
+    "include_vias": true,
+    "custom_pads": true,
+    "region": null,
+    "solder_mask": "board",
+    "orientation": "horizontal"
+  },
+  "body_outline": "fab",
+  "solver": {
+    "linear_tolerance": "auto"
+  },
+  "mesh": {
+    "fine": 0.3,
+    "copper": 1.0,
+    "max": 5.0,
+    "per_part": true
+  },
+  "case": "xau_nhat_tan_nhom",
+  "ambient_C": 45.0,
+  "sources": [
+    {
+      "ref": "U1",
+      "power": 1.075,
+      "preset": "custom",
+      "contact": "full",
+      "body": {
+        "w": 10.0,
+        "h": 4.8,
+        "cx": 2.54,
+        "cy": -0.87,
+        "t": 15.0,
+        "k": 20.0
+      },
+      "attach": {
+        "t": 0.0,
+        "k": 58.0
+      }
+    },
+    {
+      "ref": "D1",
+      "power": 0.0489,
+      "preset": "custom",
+      "contact": "full",
+      "body": {
+        "w": 12.4,
+        "h": 2.7,
+        "cx": 5.08,
+        "cy": 0.0,
+        "t": 2.7,
+        "k": 10.0
+      },
+      "attach": {
+        "t": 0.0,
+        "k": 58.0
+      }
+    },
+    {
+      "ref": "D2",
+      "power": 0.0489,
+      "preset": "custom",
+      "contact": "full",
+      "body": {
+        "w": 12.4,
+        "h": 2.7,
+        "cx": 5.08,
+        "cy": 0.0,
+        "t": 2.7,
+        "k": 10.0
+      },
+      "attach": {
+        "t": 0.0,
+        "k": 58.0
+      }
+    },
+    {
+      "ref": "D3",
+      "power": 0.0489,
+      "preset": "custom",
+      "contact": "full",
+      "body": {
+        "w": 12.4,
+        "h": 2.7,
+        "cx": 5.08,
+        "cy": 0.0,
+        "t": 2.7,
+        "k": 10.0
+      },
+      "attach": {
+        "t": 0.0,
+        "k": 58.0
+      }
+    },
+    {
+      "ref": "D4",
+      "power": 0.0489,
+      "preset": "custom",
+      "contact": "full",
+      "body": {
+        "w": 12.4,
+        "h": 2.7,
+        "cx": 5.08,
+        "cy": 0.0,
+        "t": 2.7,
+        "k": 10.0
+      },
+      "attach": {
+        "t": 0.0,
+        "k": 58.0
+      }
+    },
+    {
+      "ref": "T1",
+      "power": 0.35,
+      "preset": "custom",
+      "contact": "pads",
+      "body": {
+        "w": 30.0,
+        "h": 35.0,
+        "cx": 10.5,
+        "cy": 10.0,
+        "t": 32.0,
+        "k": 5.0
+      },
+      "attach": {
+        "t": 2.0,
+        "k": 58.0
+      }
+    },
+    {
+      "ref": "T2",
+      "power": 0.9,
+      "preset": "custom",
+      "contact": "pads",
+      "body": {
+        "w": 30.0,
+        "h": 35.0,
+        "cx": 10.5,
+        "cy": 10.0,
+        "t": 32.0,
+        "k": 5.0
+      },
+      "attach": {
+        "t": 2.0,
+        "k": 58.0
+      }
+    }
+  ],
+  "boundaries": [
+    {
+      "name": "Doi luu tu nhien trong hop",
+      "type": "convection",
+      "h_mode": "natural",
+      "surfaces": [
+        "top_cu",
+        "top_bare",
+        "bottom_cu",
+        "bottom_bare",
+        "edges",
+        "sources_sides",
+        "src_D1_top",
+        "src_D2_top",
+        "src_D3_top",
+        "src_D4_top",
+        "src_T1_top",
+        "src_T2_top"
+      ],
+      "emissivity": 0.9
+    },
+    {
+      "name": "Tan nhom U1 (theta_SA 30 + theta_CS 1 C/W)",
+      "type": "convection",
+      "h": 672.0,
+      "surfaces": [
+        "src_U1_top"
+      ]
+    }
+  ]
+}

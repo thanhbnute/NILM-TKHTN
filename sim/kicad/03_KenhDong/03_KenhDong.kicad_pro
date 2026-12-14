@@ -1,0 +1,18 @@
+{
+  "meta": {
+    "filename": "03_KenhDong.kicad_pro",
+    "version": 3
+  },
+  "schematic": {
+    "legacy_lib_dir": "",
+    "legacy_lib_list": []
+  },
+  "sheets": [
+    [
+      "5dc4e0af-7c39-5c27-9f03-32b8a28011ef",
+      "Root"
+    ]
+  ],
+  "boards": [],
+  "text_variables": {}
+}

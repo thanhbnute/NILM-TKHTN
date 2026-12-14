@@ -1,0 +1,18 @@
+{
+  "meta": {
+    "filename": "02_KhoiNguon.kicad_pro",
+    "version": 3
+  },
+  "schematic": {
+    "legacy_lib_dir": "",
+    "legacy_lib_list": []
+  },
+  "sheets": [
+    [
+      "73e2d569-f533-52fc-8c11-e9cc7f3550ba",
+      "Root"
+    ]
+  ],
+  "boards": [],
+  "text_variables": {}
+}
