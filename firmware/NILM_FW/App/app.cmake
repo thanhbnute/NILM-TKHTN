@@ -50,7 +50,9 @@ set(APP_SRC_DSP
     ${APP_DIR}/dsp/dsp_offset.c
     ${APP_DIR}/dsp/dsp_power.c
 )
-set(APP_SRC_NILM)
+set(APP_SRC_NILM
+    ${APP_DIR}/nilm/nilm_dec.c
+)
 set(APP_SRC_DEVICES
     ${APP_DIR}/devices/dev_pzem.c
     ${APP_DIR}/devices/dev_ssd1306.c

@@ -4,7 +4,7 @@
  * Gọi từ   : mọi lớp
  * Dùng chung: chỉ đọc lúc biên dịch
  * Lỗi      : static assert ở cuối file chặn cấu hình sai (ví dụ khung không đủ 1 chu kỳ 50 Hz)
- * Hằng số  : MEAS_*, TASK chu kỳ *_PERIOD_MS, NV_*, COMM_*, CLI_*, PZEM_*
+ * Hằng số  : MEAS_*, TASK chu kỳ *_PERIOD_MS, NV_*, COMM_*, CLI_*, PZEM_*, NILM_*
  * Cách thử : build.py (biên dịch); đổi một hằng số thì chạy lại host_test.py và build.py */
 #ifndef APP_CONFIG_H
 #define APP_CONFIG_H
@@ -59,6 +59,32 @@
 #define MEAS_WAIT_MS      100U       /* T_Measure chờ ngắt DMA quá hạn này thì đếm 1 lần "timeout" */
 #define COMM_RX_TIMEOUT_MS 50U       /* khung nhị phân dở dang quá hạn này thì bỏ */
 #define CLI_LINE_MAX      64U        /* dòng lệnh dài nhất (không kể ký tự kết thúc) */
+
+/* ---- NILM: thuật toán (khớp python/nilm_ref.py; đổi ở cả hai nơi — test nilm_vec_consts bắt chỗ lệch) */
+#define NILM_DEC_N              5U      /* 5 khung 20 ms → 1 mẫu 10 Hz */
+#define NILM_WIN_N              10U     /* cửa sổ trung vị 1 s */
+#define NILM_EV_TRIG_DW         150     /* |P − trung vị trước| > 15 W → QUÁ_ĐỘ */
+#define NILM_EV_MIN_DW          200     /* |ΔP| ≥ 20 W mới là sự kiện */
+#define NILM_EV_STABLE_RANGE_DW 100     /* max − min của P trong 1 s ≤ 10 W → đã ổn định */
+#define NILM_EV_TIMEOUT_N       50U     /* QUÁ_ĐỘ quá 5 s → xác nhận, settled = false */
+#define NILM_EV_TRIG_H3         20      /* |h3 − trung vị trước| > 20 mA → QUÁ_ĐỘ (sạc laptop: P < 20 W) */
+#define NILM_EV_MIN_H3          25      /* |Δh3| ≥ 25 mA cũng là sự kiện */
+#define NILM_OFF_RES_H3         20      /* nguồn xung còn chạy nếu h3 sau > nền + thiết bị khác + 20 mA */
+#define NILM_BASE_DRIFT_DW      50      /* nền chỉ trôi chậm: lệch nền ≤ 5 W … */
+#define NILM_BASE_DRIFT_H3      10      /* … và ≤ 10 mA h3 mới cập nhật vào nền */
+#define NILM_KNN_K              3U      /* số láng giềng bỏ phiếu */
+#define NILM_Z_SCALE            256     /* z-score nhân 256 (giữ số nguyên) */
+#define NILM_REJECT_MULT        3       /* ngưỡng loại bỏ = 3 × khoảng cách TB trong cùng lớp */
+#define NILM_TRACK_N            200U    /* 20 s sau khi bật: bám mức P/Q/h3 của thiết bị vừa bật */
+#define NILM_SMPS_P_PER_H3      16      /* |ΔP| (dW) ≤ 16·|Δh3| (mA) → nguồn xung, công suất đổi theo tải */
+#define NILM_Q_FCORR_K          329     /* π/10000 · 2^20: bỏ sai số Q do trễ 16 mẫu khác 90° khi f ≠ 50 Hz */
+#define NILM_F_NOM_CHZ          5000    /* 50,00 Hz danh định (không chỉnh) */
+#define NILM_F_MIN_CHZ          4800    /* ngoài 48–52 Hz: f không hợp lệ, không hiệu chỉnh Q */
+#define NILM_F_MAX_CHZ          5200
+#define NILM_FEAT_MAX           65535   /* đặc trưng |ΔP|, |ΔQ|, |Δh3| kẹp ở đây (lưu u16) */
+#define NILM_TRAIN_MAX          64U     /* tập học tối đa 64 mẫu … */
+#define NILM_CLASS_MAX          8U      /* … 8 lớp … */
+#define NILM_NAME_LEN           12U     /* … tên ≤ 11 ký tự [a-z0-9_] + '\0' */
 
 /* ---- PZEM-004T v3 */
 #define PZEM_ADDR_DEFAULT 0xF8U      /* địa chỉ chung của PZEM (Modbus) */
