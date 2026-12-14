@@ -1,7 +1,8 @@
 /* svc_comm.h — Vòng lặp T_Comm: truyền nhận UART với PC, tách khung nhị phân và dòng lệnh, gửi luồng đo
  * Lớp      : services
  * Vào/Ra   : vào byte từ USART1 (bsp_uart_pc, DMA vòng); ra trả lời dòng lệnh (svc_cli), khung MEAS (luồng),
- *            CAPTURE (ảnh chụp mẫu), REPLAY_OUT (kết quả replay). Định dạng khung: common/proto.h
+ *            CAPTURE (ảnh chụp mẫu), REPLAY_OUT (kết quả replay), NILM_EV (sự kiện BẬT/TẮT lấy từ svc_nilm khi
+ *            bật luồng). Định dạng khung: common/proto.h
  * Gọi từ   : T_Comm (task); ngắt USART1/DMA (qua bsp_uart, chỉ đặt cờ); T_Measure (notify_stream);
  *            T_Comm khác: không có
  * Dùng chung: q_stream (app_main tạo, T_Measure ghi, T_Comm đọc); s_stats từng trường 32 bit đọc không khóa;

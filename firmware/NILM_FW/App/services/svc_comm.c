@@ -16,6 +16,7 @@
 #include "svc_capture.h"
 #include "svc_cli.h"
 #include "svc_meas.h"
+#include "svc_nilm.h"
 
 #define FLAG_STREAM   0x08U      /* khác các cờ BSP_UART_EV_* (1, 2, 4) */
 #define FLAGS_ERR     0x80000000U
@@ -33,6 +34,7 @@ static bool s_line_long;
 static char s_out[OUT_CAP];
 static uint8_t s_tx[PROTO_HDR_LEN + PROTO_MAX_PAYLOAD + PROTO_CRC_LEN];
 static svc_comm_stats_t s_stats;
+static uint16_t s_ev_seq;       /* stt của khung NILM_EV kế tiếp */
 
 void svc_comm_bind(osMessageQueueId_t q_stream)
 {
@@ -225,6 +227,17 @@ static void stream_drain(void)
     }
 }
 
+/* Đang bật luồng: gửi mọi sự kiện NILM đang chờ thành khung NILM_EV. Tắt luồng thì để yên (vòng sự kiện giữ
+ * 4 sự kiện mới nhất; "stream on" bỏ chúng trước khi gửi) */
+static void nilm_drain(void)
+{
+    proto_nilm_ev_t ev;
+    while (svc_meas_streaming() && svc_nilm_pop_event(&ev)) {
+        send_frame((uint8_t)PROTO_T_NILM_EV, s_ev_seq, (const uint8_t *)&ev, (uint16_t)sizeof ev);
+        s_ev_seq++;
+    }
+}
+
 /* Ảnh chụp đủ thì gửi thành các khung CAPTURE 64 cặp (seq = số thứ tự khung con) rồi trả bộ đệm */
 static void capture_drain(void)
 {
@@ -256,6 +269,7 @@ void svc_comm_task(void *arg)
         (void)osThreadFlagsWait(BSP_UART_EV_RX | BSP_UART_EV_ERR | FLAG_STREAM, osFlagsWaitAny, WAKE_MS); /* chỉ để thức; mọi nguồn được quét bên dưới */
         rx_drain();
         stream_drain();
+        nilm_drain();
         capture_drain();
     }
 }

@@ -323,4 +323,6 @@ Chi tiết nằm ở `App/common/proto.h` và `BAN_GIAO.md`.
     - `02` CAPTURE: 64 cặp mẫu thô u32; lệnh `cap` gửi 8 khung liền (stt 0..7 = 512 cặp, 160 ms).
     - `03` REPLAY_IN: PC gửi 64 cặp {u16 áp, u16 dòng}; stt = 0 khởi tạo lại bộ DSP replay.
     - `04` REPLAY_OUT: 84 B = kết quả DSP 52 B + MeasFrame 32 B (bố cục ở `proto.h`, `dsp_frame_pack_replay`).
+    - `05` NILM_EV: 32 B `proto_nilm_ev_t`, một sự kiện BẬT/TẮT của NILM (khi `stream on`; stt = số thứ tự sự
+      kiện). Bật luồng thì sự kiện cũ trong vòng sự kiện bị bỏ.
 - Công cụ PC: `python/nilm_uart.py` (`ports cmd stream capture replay fuzz`), `python/nilm_proto.py`.

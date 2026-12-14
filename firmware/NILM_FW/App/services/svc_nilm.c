@@ -14,6 +14,7 @@
 #include "svc_storage.h"
 
 _Static_assert(PROTO_NILM_NAME_LEN == NILM_NAME_LEN, "tên trong proto_nilm_ev_t phải dài bằng tên lớp");
+_Static_assert(PROTO_NILM_ACT_ON == NILM_ACT_ON && PROTO_NILM_ACT_OFF == NILM_ACT_OFF, "act trong khung = act của Nilm");
 _Static_assert(NILM_EV_RING >= 1U && NILM_EV_RING <= 255U, "vòng sự kiện đếm bằng uint8_t");
 
 static osMessageQueueId_t s_q;
