@@ -1,0 +1,71 @@
+/* app_config.h — Hằng số cấu hình chung của firmware (lấy mẫu, chu kỳ task, địa chỉ flash, UART)
+ * Lớp      : config (không phụ thuộc gì)
+ * Vào/Ra   : không (chỉ #define)
+ * Gọi từ   : mọi lớp
+ * Dùng chung: chỉ đọc lúc biên dịch
+ * Lỗi      : static assert ở cuối file chặn cấu hình sai (ví dụ khung không đủ 1 chu kỳ 50 Hz)
+ * Hằng số  : MEAS_*, TASK chu kỳ *_PERIOD_MS, NV_*, COMM_*, CLI_*, PZEM_*
+ * Cách thử : build.py (biên dịch); đổi một hằng số thì chạy lại host_test.py và build.py */
+#ifndef APP_CONFIG_H
+#define APP_CONFIG_H
+
+/* Phiên bản firmware, in ra bởi lệnh "ver" và trang HỆ THỐNG */
+#define APP_FW_VERSION_STR "1.0.0"
+
+/* ---- Lấy mẫu (khớp CubeMX: TIM3 PSC 0, ARR 22499 ở 72 MHz) */
+#define MEAS_FS_HZ           3200U   /* tần số lấy mẫu mỗi kênh */
+#define MEAS_N_PER_FRAME     64U     /* số cặp mẫu mỗi khung (20 ms ở 50 Hz) */
+#define MEAS_FRAME_MS        20U     /* chu kỳ khung */
+#define MEAS_Q_DELAY_SAMPLES 16U     /* trễ 1/4 chu kỳ 50 Hz để tính Q */
+#define MEAS_ADC_MAX_LSB     4095    /* giá trị ADC lớn nhất (12 bit) */
+#define MEAS_ADC_MID_LSB     2048    /* điểm giữa danh định, giá trị đầu cho bộ lọc offset */
+#define MEAS_CLIP_MARGIN_LSB 4       /* mẫu ≤ 4 hoặc ≥ 4091 coi là chạm biên */
+#define MEAS_OFFSET_SHIFT    4U      /* IIR offset: đi 1/16 độ lệch mỗi khung (hằng thời gian ~0,32 s) */
+#define MEAS_SETTLE_FRAMES   3U      /* số khung đầu chưa tin được (offset, trễ Q, tần số chưa ổn) */
+#define MEAS_FREQ_HYST_Q4    800     /* trễ 50 LSB khi dò điểm cắt 0 của áp (chống nhiễu) */
+#define MEAS_FREQ_TIMEOUT    320U    /* quá 320 mẫu (5 khung) không có điểm cắt hợp lệ → f = 0 */
+#define MEAS_FREQ_MIN_HZ     40U     /* chu kỳ hợp lệ 40–70 Hz */
+#define MEAS_FREQ_MAX_HZ     70U
+#define MEAS_I_MIN_Q4        48      /* dòng RMS < 3 LSB (~27 mA) → PF = 0 */
+
+/* ---- Chu kỳ task (ms) */
+#define UI_PERIOD_MS      200U
+#define PZEM_PERIOD_MS    1000U
+#define STORAGE_PERIOD_MS 600000U    /* 10 phút */
+#define SUPER_PERIOD_MS   500U       /* T_Super kiểm nhịp và nạp watchdog */
+#define SUPER_WINDOW_MS   2000U      /* mọi task phải báo sống trong cửa sổ này */
+
+/* ---- Flash nội: 4 trang cuối (1 KB/trang) dành cho lưu trữ */
+#define NV_PAGE_SIZE       1024U
+#define NV_AREA_START_ADDR 0x0800F000U
+#define NV_AREA_END_ADDR   0x08010000U
+#define NV_CAL_A_ADDR      0x0800F000U  /* trang 60: hiệu chuẩn bản A */
+#define NV_CAL_B_ADDR      0x0800F400U  /* trang 61: hiệu chuẩn bản B; trang 62–63 để dành cho v2 */
+
+/* ---- UART với PC */
+#define COMM_BAUD_DEFAULT 115200U
+#define COMM_BAUD_MIN     9600U      /* dải lệnh "baud" (bsp_uart_pc_set_baud kiểm cùng dải) */
+#define COMM_BAUD_MAX     921600U
+#define COMM_STREAM_DEPTH 8U         /* hàng đợi MeasFrame T_Measure → T_Comm (160 ms) */
+#define STORAGE_QUEUE_DEPTH 4U       /* hàng đợi yêu cầu ghi flash */
+#define CAPTURE_FRAMES    8U         /* lệnh "cap": số khung 20 ms mẫu thô chụp liền nhau (2 KB RAM) */
+#define UI_OLED_RETRY_MS  5000U      /* OLED lỗi: thử gỡ kẹt và khởi tạo lại sau khoảng này */
+#define UI_BTN_DEBOUNCE_MS 150U      /* hai lần bấm cách nhau ít hơn thì bỏ lần sau */
+#define UI_OLED_FLIP_X    0U         /* 1: lật cột (lệnh 0xA1), 0: không (0xA0). Chữ soi gương trái–phải: đổi giá trị này */
+#define UI_OLED_FLIP_Y    0U         /* 1: quét hàng ngược (0xC8), 0: xuôi (0xC0). Chữ lộn trên–dưới: đổi giá trị này;
+                                       lộn đầu 180°: đổi cả hai. Module của nhóm (12/12/2026): cả hai = 0 */
+#define PZEM_REPLY_TIMEOUT_MS 200U   /* chờ PZEM trả lời (25 B ở 9600 baud ≈ 26 ms) */
+#define PZEM_STALE_MS     3000U      /* số đo PZEM cũ hơn thì coi là mất PZEM */
+#define MEAS_WAIT_MS      100U       /* T_Measure chờ ngắt DMA quá hạn này thì đếm 1 lần "timeout" */
+#define COMM_RX_TIMEOUT_MS 50U       /* khung nhị phân dở dang quá hạn này thì bỏ */
+#define CLI_LINE_MAX      64U        /* dòng lệnh dài nhất (không kể ký tự kết thúc) */
+
+/* ---- PZEM-004T v3 */
+#define PZEM_ADDR_DEFAULT 0xF8U      /* địa chỉ chung của PZEM (Modbus) */
+#define PZEM_BAUD         9600U
+
+_Static_assert(MEAS_N_PER_FRAME * 1000U == MEAS_FS_HZ * MEAS_FRAME_MS, "khung phải đúng MEAS_FRAME_MS");
+_Static_assert(MEAS_Q_DELAY_SAMPLES * 4U == MEAS_N_PER_FRAME, "trễ Q phải là 1/4 chu kỳ 50 Hz");
+_Static_assert(SUPER_WINDOW_MS >= 2U * SUPER_PERIOD_MS, "cửa sổ nhịp phải ≥ 2 chu kỳ T_Super");
+
+#endif

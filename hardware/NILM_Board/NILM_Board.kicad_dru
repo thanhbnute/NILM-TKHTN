@@ -1,0 +1,9 @@
+(version 1)
+# Cách ly phần 220 V với phần hạ áp: ≥ 6 mm (cách ly tăng cường, ước tính theo IEC 60664 cho 250 V)
+(rule "HV-LV clearance"
+	(constraint clearance (min 6mm))
+	(condition "A.NetClass == 'MAINS' && B.NetClass != 'MAINS'"))
+# Đồng 220 V cách mép mạch ≥ 2 mm
+(rule "HV edge"
+	(constraint edge_clearance (min 2mm))
+	(condition "A.NetClass == 'MAINS'"))

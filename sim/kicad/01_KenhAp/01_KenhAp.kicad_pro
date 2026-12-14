@@ -1,0 +1,18 @@
+{
+  "meta": {
+    "filename": "01_KenhAp.kicad_pro",
+    "version": 3
+  },
+  "schematic": {
+    "legacy_lib_dir": "",
+    "legacy_lib_list": []
+  },
+  "sheets": [
+    [
+      "fcf39586-9f8e-570d-9e38-2e93fc1a8a94",
+      "Root"
+    ]
+  ],
+  "boards": [],
+  "text_variables": {}
+}

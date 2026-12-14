@@ -1,0 +1,4 @@
+(fp_lib_table
+	(version 7)
+	(lib (name "NILM") (type "KiCad") (uri "${KIPRJMOD}/lib/NILM.pretty") (options "") (descr "Footprint mạch ủi 1 mặt"))
+)

@@ -1,0 +1,147 @@
+{
+  "version": 1,
+  "board": "NILM_Board.kicad_pcb",
+  "output_dir": "thermal_sim",
+  "case": "thu_cai_dat",
+  "materials": {
+    "copper_k": 398.0,
+    "dielectric_k": {
+      "dielectric 1": 0.3
+    },
+    "via_plating": 0.025,
+    "via_fill_k": 0.0,
+    "finish": "hasl",
+    "mask_k": 0.25
+  },
+  "geometry": {
+    "copper_source": "kicad",
+    "nets": {
+      "mode": "all"
+    },
+    "include_tracks": true,
+    "include_zones": true,
+    "include_vias": true,
+    "custom_pads": true,
+    "region": null,
+    "solder_mask": "board",
+    "orientation": "horizontal"
+  },
+  "body_outline": "fab",
+  "sources": [
+    {
+      "ref": "U1",
+      "power": 0.4,
+      "preset": "custom",
+      "contact": "full",
+      "body": {
+        "w": 10.0,
+        "h": 4.8,
+        "cx": 2.54,
+        "cy": -0.87,
+        "t": 15.0,
+        "k": 20.0
+      },
+      "attach": {
+        "t": 0.0,
+        "k": 58.0
+      }
+    },
+    {
+      "ref": "D1",
+      "power": 0.024,
+      "preset": "custom",
+      "contact": "full",
+      "body": {
+        "w": 12.4,
+        "h": 2.7,
+        "cx": 5.08,
+        "cy": 0.0,
+        "t": 2.7,
+        "k": 10.0
+      },
+      "attach": {
+        "t": 0.0,
+        "k": 58.0
+      }
+    },
+    {
+      "ref": "D2",
+      "power": 0.024,
+      "preset": "custom",
+      "contact": "full",
+      "body": {
+        "w": 12.4,
+        "h": 2.7,
+        "cx": 5.08,
+        "cy": 0.0,
+        "t": 2.7,
+        "k": 10.0
+      },
+      "attach": {
+        "t": 0.0,
+        "k": 58.0
+      }
+    },
+    {
+      "ref": "D3",
+      "power": 0.024,
+      "preset": "custom",
+      "contact": "full",
+      "body": {
+        "w": 12.4,
+        "h": 2.7,
+        "cx": 5.08,
+        "cy": 0.0,
+        "t": 2.7,
+        "k": 10.0
+      },
+      "attach": {
+        "t": 0.0,
+        "k": 58.0
+      }
+    },
+    {
+      "ref": "D4",
+      "power": 0.024,
+      "preset": "custom",
+      "contact": "full",
+      "body": {
+        "w": 12.4,
+        "h": 2.7,
+        "cx": 5.08,
+        "cy": 0.0,
+        "t": 2.7,
+        "k": 10.0
+      },
+      "attach": {
+        "t": 0.0,
+        "k": 58.0
+      }
+    }
+  ],
+  "boundaries": [
+    {
+      "name": "Doi luu tu nhien trong hop",
+      "type": "convection",
+      "h_mode": "natural",
+      "surfaces": [
+        "top_cu",
+        "top_bare",
+        "bottom_cu",
+        "bottom_bare",
+        "edges",
+        "sources_top",
+        "sources_sides"
+      ]
+    }
+  ],
+  "ambient_C": 35.0,
+  "solver": {
+    "linear_tolerance": "auto"
+  },
+  "mesh": {
+    "fine": 0.3,
+    "copper": 1.0,
+    "max": 5.0
+  }
+}

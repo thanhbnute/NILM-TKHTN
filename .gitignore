@@ -1,0 +1,21 @@
+# Build firmware (tạo lại bằng tools/build.py)
+firmware/NILM_FW/build/
+# Sao lưu tự động (CubeMX regen, KiCad, Proteus)
+firmware/NILM_FW/backup/
+hardware/NILM_Board/backup/
+*-backups/
+Project Backups/
+*.workspace
+# Kết quả KiTherm (lớn; ảnh tóm tắt đã chép vào sim/ket_qua/)
+hardware/NILM_Board/thermal_sim/
+# KiCad tạm
+*.lck
+fp-info-cache
+# Python
+__pycache__/
+*.pyc
+# Công cụ Claude (riêng máy)
+.superpowers/
+.claude/settings.local.json
+# KiCad 10 local history (repo git lồng)
+.history/

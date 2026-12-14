@@ -1,0 +1,1812 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<export version="E">
+  <design>
+    <source>E:\TK-HTN\Project-TKHTN\hardware\NILM_Board\NILM_Board.kicad_sch</source>
+    <date>2026-12-06T06:51:20</date>
+    <tool>Eeschema 10.0.6</tool>
+    <sheet number="1" name="/" tstamps="/">
+      <title_block>
+        <title>NILM – mạch đo và điều khiển (PCB 1 mặt)</title>
+        <company>HCMUTE – Thiết kế hệ thống nhúng</company>
+        <rev>1.1</rev>
+        <date>2026-12-05</date>
+        <source>NILM_Board.kicad_sch</source>
+        <comment number="1" value="GVHD: PGS.TS Phan Văn Ca"/>
+        <comment number="2" value="Nhóm 3 thành viên (điền tên)"/>
+        <comment number="3" value="Tạo bằng scripts/gen_sch.py – sửa script rồi chạy lại"/>
+        <comment number="4" value=""/>
+        <comment number="5" value=""/>
+        <comment number="6" value=""/>
+        <comment number="7" value=""/>
+        <comment number="8" value=""/>
+        <comment number="9" value=""/>
+      </title_block>
+    </sheet>
+  </design>
+  <components>
+    <comp ref="BT1">
+      <value>CR2032</value>
+      <footprint>NILM:BatteryHolder_CR2032_THT_P20.6mm</footprint>
+      <description>Pin CR2032 giữ RTC, đế hàn mạch: chân 1 (+, tai kẹp) → VBAT, chân 2 (−) → GND</description>
+      <fields>
+        <field name="Footprint">NILM:BatteryHolder_CR2032_THT_P20.6mm</field>
+        <field name="Datasheet"/>
+        <field name="Description">Pin CR2032 giữ RTC, đế hàn mạch: chân 1 (+, tai kẹp) → VBAT, chân 2 (−) → GND</field>
+      </fields>
+      <libsource lib="Device" part="Battery_Cell" description="Single-cell battery"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="battery cell"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>d731a128-5079-5a8a-8d69-2d2c4315869f</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="C1">
+      <value>2200u 25V</value>
+      <footprint>NILM:CP_Radial_D13.0mm_P5.00mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:CP_Radial_D13.0mm_P5.00mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Device" part="C_Polarized" description="Polarized capacitor"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="cap capacitor"/>
+      <property name="ki_fp_filters" value="CP_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>6893ecc7-af33-5463-b407-44086726693a</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="C2">
+      <value>100u 25V</value>
+      <footprint>NILM:CP_Radial_D5.0mm_P2.50mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:CP_Radial_D5.0mm_P2.50mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Device" part="C_Polarized" description="Polarized capacitor"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="cap capacitor"/>
+      <property name="ki_fp_filters" value="CP_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>ac89073c-5624-5a5c-88b3-7237d8340efc</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="C3">
+      <value>100u 25V</value>
+      <footprint>NILM:CP_Radial_D5.0mm_P2.50mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:CP_Radial_D5.0mm_P2.50mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Device" part="C_Polarized" description="Polarized capacitor"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="cap capacitor"/>
+      <property name="ki_fp_filters" value="CP_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>c7323b9a-5b65-5b67-b690-5dc3ad77be32</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="C4">
+      <value>100u 25V</value>
+      <footprint>NILM:CP_Radial_D5.0mm_P2.50mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:CP_Radial_D5.0mm_P2.50mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Device" part="C_Polarized" description="Polarized capacitor"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="cap capacitor"/>
+      <property name="ki_fp_filters" value="CP_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>32353ba4-97a4-5a0d-9933-466371cfbd40</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="C5">
+      <value>100n</value>
+      <footprint>NILM:C_Disc_P5.00mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:C_Disc_P5.00mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Device" part="C" description="Unpolarized capacitor"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="cap capacitor"/>
+      <property name="ki_fp_filters" value="C_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>a1edd0c8-c4db-5676-8ac9-bf99dece3ac1</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="C6">
+      <value>100n</value>
+      <footprint>NILM:C_Disc_P5.00mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:C_Disc_P5.00mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Device" part="C" description="Unpolarized capacitor"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="cap capacitor"/>
+      <property name="ki_fp_filters" value="C_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>1d9f95b9-5af7-5b26-9c37-06ae494c89eb</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="C7">
+      <value>100n</value>
+      <footprint>NILM:C_Disc_P5.00mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:C_Disc_P5.00mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Device" part="C" description="Unpolarized capacitor"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="cap capacitor"/>
+      <property name="ki_fp_filters" value="C_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>a8a2f15c-a061-5d8d-9dde-1d2415c663b8</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="C8">
+      <value>100n</value>
+      <footprint>NILM:C_Disc_P5.00mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:C_Disc_P5.00mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Device" part="C" description="Unpolarized capacitor"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="cap capacitor"/>
+      <property name="ki_fp_filters" value="C_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>9edc1ff1-ca94-5f20-94ad-89c4b729558f</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="C9">
+      <value>10n</value>
+      <footprint>NILM:C_Disc_P5.00mm</footprint>
+      <description>C_V: lọc chống chồng phổ kênh áp</description>
+      <fields>
+        <field name="Footprint">NILM:C_Disc_P5.00mm</field>
+        <field name="Datasheet"/>
+        <field name="Description">C_V: lọc chống chồng phổ kênh áp</field>
+      </fields>
+      <libsource lib="Device" part="C" description="Unpolarized capacitor"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="cap capacitor"/>
+      <property name="ki_fp_filters" value="C_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>e7a89738-3b9e-5430-b98a-169d9a2e1943</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="C10">
+      <value>10n</value>
+      <footprint>NILM:C_Disc_P5.00mm</footprint>
+      <description>C_I: lọc chống chồng phổ kênh dòng</description>
+      <fields>
+        <field name="Footprint">NILM:C_Disc_P5.00mm</field>
+        <field name="Datasheet"/>
+        <field name="Description">C_I: lọc chống chồng phổ kênh dòng</field>
+      </fields>
+      <libsource lib="Device" part="C" description="Unpolarized capacitor"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="cap capacitor"/>
+      <property name="ki_fp_filters" value="C_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>43cf7699-0299-5321-bb12-4550832c08e3</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="D1">
+      <value>1N4007</value>
+      <footprint>NILM:D_DO-41_P10.16mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:D_DO-41_P10.16mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Device" part="D" description="Diode"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="diode"/>
+      <property name="ki_fp_filters" value="TO-???* *_Diode_* *SingleDiode* D_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>fabd4e3b-185a-5821-8feb-9cbec8141107</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="D2">
+      <value>1N4007</value>
+      <footprint>NILM:D_DO-41_P10.16mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:D_DO-41_P10.16mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Device" part="D" description="Diode"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="diode"/>
+      <property name="ki_fp_filters" value="TO-???* *_Diode_* *SingleDiode* D_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>59a0d728-1a6b-577a-ab08-d4f8a4584dbb</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="D3">
+      <value>1N4007</value>
+      <footprint>NILM:D_DO-41_P10.16mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:D_DO-41_P10.16mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Device" part="D" description="Diode"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="diode"/>
+      <property name="ki_fp_filters" value="TO-???* *_Diode_* *SingleDiode* D_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>f49d9f90-5087-5063-9713-00703fcc7217</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="D4">
+      <value>1N4007</value>
+      <footprint>NILM:D_DO-41_P10.16mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:D_DO-41_P10.16mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Device" part="D" description="Diode"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="diode"/>
+      <property name="ki_fp_filters" value="TO-???* *_Diode_* *SingleDiode* D_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>4ab79b89-88c4-56e7-b8ed-a1af0c218afd</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="D5">
+      <value>1N4148</value>
+      <footprint>NILM:D_DO-35_P7.62mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:D_DO-35_P7.62mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Device" part="D" description="Diode"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="diode"/>
+      <property name="ki_fp_filters" value="TO-???* *_Diode_* *SingleDiode* D_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>69e56978-c369-53eb-85df-c3d3fc55f3b9</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="D6">
+      <value>1N4148</value>
+      <footprint>NILM:D_DO-35_P7.62mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:D_DO-35_P7.62mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Device" part="D" description="Diode"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="diode"/>
+      <property name="ki_fp_filters" value="TO-???* *_Diode_* *SingleDiode* D_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>584b9fef-4475-5a5b-a1bf-b76ec14bcc3a</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="D7">
+      <value>1N4148</value>
+      <footprint>NILM:D_DO-35_P7.62mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:D_DO-35_P7.62mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Device" part="D" description="Diode"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="diode"/>
+      <property name="ki_fp_filters" value="TO-???* *_Diode_* *SingleDiode* D_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>199cb8a9-3a4b-587f-9ff4-944be131a261</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="D8">
+      <value>1N4148</value>
+      <footprint>NILM:D_DO-35_P7.62mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:D_DO-35_P7.62mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Device" part="D" description="Diode"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="diode"/>
+      <property name="ki_fp_filters" value="TO-???* *_Diode_* *SingleDiode* D_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>a41cc413-d202-5bf5-99c6-e49e90b8921e</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="F1">
+      <value>0.2A F 5x20</value>
+      <footprint>NILM:Fuseholder_5x20_BLX-B_P22.6mm</footprint>
+      <description>Cầu chì ống thủy tinh 0,2 A tác động nhanh</description>
+      <fields>
+        <field name="Footprint">NILM:Fuseholder_5x20_BLX-B_P22.6mm</field>
+        <field name="Datasheet"/>
+        <field name="Description">Cầu chì ống thủy tinh 0,2 A tác động nhanh</field>
+      </fields>
+      <libsource lib="Device" part="Fuse" description="Fuse"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="fuse"/>
+      <property name="ki_fp_filters" value="*Fuse*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>1ab86d86-e37e-5157-a782-d6eb815469bb</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="H1">
+      <value>M3</value>
+      <footprint>NILM:MountingHole_3.2mm_M3</footprint>
+      <fields>
+        <field name="Footprint">NILM:MountingHole_3.2mm_M3</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Mechanical" part="MountingHole" description="Mounting Hole without connection"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="exclude_from_bom"/>
+      <property name="ki_keywords" value="mounting hole"/>
+      <property name="ki_fp_filters" value="MountingHole*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>f9a75fcc-e372-537d-8dec-3b51c9f035bd</tstamps>
+      <units>
+        <unit name="A">
+          <pins/>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="H2">
+      <value>M3</value>
+      <footprint>NILM:MountingHole_3.2mm_M3</footprint>
+      <fields>
+        <field name="Footprint">NILM:MountingHole_3.2mm_M3</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Mechanical" part="MountingHole" description="Mounting Hole without connection"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="exclude_from_bom"/>
+      <property name="ki_keywords" value="mounting hole"/>
+      <property name="ki_fp_filters" value="MountingHole*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>e6192456-4945-5446-9608-b287b53f1353</tstamps>
+      <units>
+        <unit name="A">
+          <pins/>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="H3">
+      <value>M3</value>
+      <footprint>NILM:MountingHole_3.2mm_M3</footprint>
+      <fields>
+        <field name="Footprint">NILM:MountingHole_3.2mm_M3</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Mechanical" part="MountingHole" description="Mounting Hole without connection"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="exclude_from_bom"/>
+      <property name="ki_keywords" value="mounting hole"/>
+      <property name="ki_fp_filters" value="MountingHole*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>59d909bf-2f0f-597d-94ba-9233a45ea5cd</tstamps>
+      <units>
+        <unit name="A">
+          <pins/>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="H4">
+      <value>M3</value>
+      <footprint>NILM:MountingHole_3.2mm_M3</footprint>
+      <fields>
+        <field name="Footprint">NILM:MountingHole_3.2mm_M3</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Mechanical" part="MountingHole" description="Mounting Hole without connection"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="exclude_from_bom"/>
+      <property name="ki_keywords" value="mounting hole"/>
+      <property name="ki_fp_filters" value="MountingHole*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>66e5dfcd-2794-5b79-9fd7-738644d22575</tstamps>
+      <units>
+        <unit name="A">
+          <pins/>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="J1">
+      <value>MAINS_IN</value>
+      <footprint>NILM:TerminalBlock_KF301-2P_P5.08mm</footprint>
+      <description>Domino vào 220 VAC: chân 1 = N, chân 2 = L (theo đường đi trên mạch in 1 mặt)</description>
+      <fields>
+        <field name="Footprint">NILM:TerminalBlock_KF301-2P_P5.08mm</field>
+        <field name="Datasheet"/>
+        <field name="Description">Domino vào 220 VAC: chân 1 = N, chân 2 = L (theo đường đi trên mạch in 1 mặt)</field>
+      </fields>
+      <libsource lib="Connector" part="Screw_Terminal_01x02" description="Generic screw terminal, single row, 01x02, script generated (kicad-library-utils/schlib/autogen/connector/)"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="screw terminal"/>
+      <property name="ki_fp_filters" value="TerminalBlock*:*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>81496b04-66bc-52c8-a46c-113d71ea086d</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="J2">
+      <value>CT_SCT013</value>
+      <footprint>NILM:TerminalBlock_KF301-2P_P5.08mm</footprint>
+      <description>Domino ở mép trên mạch, nối biến dòng SCT-013-000 qua đầu chuyển jack 3,5 mm cái sang domino (đầu mũi + thân jack)</description>
+      <fields>
+        <field name="Footprint">NILM:TerminalBlock_KF301-2P_P5.08mm</field>
+        <field name="Datasheet"/>
+        <field name="Description">Domino ở mép trên mạch, nối biến dòng SCT-013-000 qua đầu chuyển jack 3,5 mm cái sang domino (đầu mũi + thân jack)</field>
+      </fields>
+      <libsource lib="Connector" part="Screw_Terminal_01x02" description="Generic screw terminal, single row, 01x02, script generated (kicad-library-utils/schlib/autogen/connector/)"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="screw terminal"/>
+      <property name="ki_fp_filters" value="TerminalBlock*:*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>6603a4e2-cb02-544f-bec3-da184c27d619</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="J3">
+      <value>PZEM_AC</value>
+      <footprint>NILM:TerminalBlock_KF301-2P_P5.08mm</footprint>
+      <description>Ra 220 V cho PZEM-004T: chân 1 = N, chân 2 = L sau cầu chì</description>
+      <fields>
+        <field name="Footprint">NILM:TerminalBlock_KF301-2P_P5.08mm</field>
+        <field name="Datasheet"/>
+        <field name="Description">Ra 220 V cho PZEM-004T: chân 1 = N, chân 2 = L sau cầu chì</field>
+      </fields>
+      <libsource lib="Connector" part="Screw_Terminal_01x02" description="Generic screw terminal, single row, 01x02, script generated (kicad-library-utils/schlib/autogen/connector/)"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="screw terminal"/>
+      <property name="ki_fp_filters" value="TerminalBlock*:*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>06157ce1-53ea-5c20-8b2d-2e854344e7e1</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="J5">
+      <value>PZEM_TTL</value>
+      <footprint>NILM:PinHeader_1x04_P2.54mm</footprint>
+      <description>Cùng thứ tự với header TTL của PZEM: 1 +5V, 2 RX của PZEM (← PB10), 3 TX của PZEM (→ PB11), 4 GND</description>
+      <fields>
+        <field name="Footprint">NILM:PinHeader_1x04_P2.54mm</field>
+        <field name="Datasheet"/>
+        <field name="Description">Cùng thứ tự với header TTL của PZEM: 1 +5V, 2 RX của PZEM (← PB10), 3 TX của PZEM (→ PB11), 4 GND</field>
+      </fields>
+      <libsource lib="Connector_Generic" part="Conn_01x04" description="Generic connector, single row, 01x04, script generated (kicad-library-utils/schlib/autogen/connector/)"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="connector"/>
+      <property name="ki_fp_filters" value="Connector*:*_1x??_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>e12f602c-76cf-55fd-8995-f486050e7015</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+            <pin num="3"/>
+            <pin num="4"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="J6">
+      <value>UART_PC</value>
+      <footprint>NILM:PinHeader_1x03_P2.54mm</footprint>
+      <description>1 GND, 2 TX của MCU (PA9) → RX của CP2102, 3 RX của MCU (PA10) ← TX của CP2102</description>
+      <fields>
+        <field name="Footprint">NILM:PinHeader_1x03_P2.54mm</field>
+        <field name="Datasheet"/>
+        <field name="Description">1 GND, 2 TX của MCU (PA9) → RX của CP2102, 3 RX của MCU (PA10) ← TX của CP2102</field>
+      </fields>
+      <libsource lib="Connector_Generic" part="Conn_01x03" description="Generic connector, single row, 01x03, script generated (kicad-library-utils/schlib/autogen/connector/)"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="connector"/>
+      <property name="ki_fp_filters" value="Connector*:*_1x??_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>a0da80ac-d599-5a44-a1dd-8915e2447076</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+            <pin num="3"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="J7">
+      <value>OLED_I2C</value>
+      <footprint>NILM:PinHeader_1x04_P2.54mm</footprint>
+      <description>1 +3V3, 2 GND, 3 SDA, 4 SCL. Nối dây dupont theo NHÃN trên module OLED (mỗi module xếp chân khác nhau)</description>
+      <fields>
+        <field name="Footprint">NILM:PinHeader_1x04_P2.54mm</field>
+        <field name="Datasheet"/>
+        <field name="Description">1 +3V3, 2 GND, 3 SDA, 4 SCL. Nối dây dupont theo NHÃN trên module OLED (mỗi module xếp chân khác nhau)</field>
+      </fields>
+      <libsource lib="Connector_Generic" part="Conn_01x04" description="Generic connector, single row, 01x04, script generated (kicad-library-utils/schlib/autogen/connector/)"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="connector"/>
+      <property name="ki_fp_filters" value="Connector*:*_1x??_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>c5d9e5dd-7b13-5661-a5f6-0961190db9e1</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+            <pin num="3"/>
+            <pin num="4"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="R1">
+      <value>180k 1%</value>
+      <footprint>NILM:R_Axial_P10.16mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:R_Axial_P10.16mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Device" part="R" description="Resistor"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="R res resistor"/>
+      <property name="ki_fp_filters" value="R_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>00278e45-7515-57db-a78f-a69e645bae1e</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="R2">
+      <value>12k 1%</value>
+      <footprint>NILM:R_Axial_P10.16mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:R_Axial_P10.16mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Device" part="R" description="Resistor"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="R res resistor"/>
+      <property name="ki_fp_filters" value="R_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>a5ebcf99-d681-5bea-be8c-b254562a99eb</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="R3">
+      <value>180R 1/2W 1%</value>
+      <footprint>NILM:R_Axial_P12.70mm</footprint>
+      <description>Burden biến dòng</description>
+      <fields>
+        <field name="Footprint">NILM:R_Axial_P12.70mm</field>
+        <field name="Datasheet"/>
+        <field name="Description">Burden biến dòng</field>
+      </fields>
+      <libsource lib="Device" part="R" description="Resistor"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="R res resistor"/>
+      <property name="ki_fp_filters" value="R_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>6bbca02e-aff5-59c8-a994-7b0bbbb48135</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="R4">
+      <value>10k 1%</value>
+      <footprint>NILM:R_Axial_P10.16mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:R_Axial_P10.16mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Device" part="R" description="Resistor"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="R res resistor"/>
+      <property name="ki_fp_filters" value="R_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>c5e0362c-e18d-5b56-80c5-51d4f8273ed8</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="R5">
+      <value>10k 1%</value>
+      <footprint>NILM:R_Axial_P10.16mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:R_Axial_P10.16mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Device" part="R" description="Resistor"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="R res resistor"/>
+      <property name="ki_fp_filters" value="R_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>f7edbfc6-dbd8-5f09-9422-3f6b97290450</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="R6">
+      <value>10k 1%</value>
+      <footprint>NILM:R_Axial_P10.16mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:R_Axial_P10.16mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Device" part="R" description="Resistor"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="R res resistor"/>
+      <property name="ki_fp_filters" value="R_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>6224a7c6-fe45-537a-aed9-6c20fa25e73b</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="R7">
+      <value>10k 1%</value>
+      <footprint>NILM:R_Axial_P10.16mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:R_Axial_P10.16mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Device" part="R" description="Resistor"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="R res resistor"/>
+      <property name="ki_fp_filters" value="R_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>75acba25-1f2f-532d-8e66-70b291bdeb47</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="R8">
+      <value>10k 1%</value>
+      <footprint>NILM:R_Axial_P10.16mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:R_Axial_P10.16mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Device" part="R" description="Resistor"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="R res resistor"/>
+      <property name="ki_fp_filters" value="R_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>d982ebe2-f0eb-56f8-b32c-b5e7197b1d07</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="RV1">
+      <value>07D471K</value>
+      <footprint>NILM:MOV_Disc_D9mm_P5.00mm</footprint>
+      <description>Varistor chống xung (tùy chọn)</description>
+      <fields>
+        <field name="Footprint">NILM:MOV_Disc_D9mm_P5.00mm</field>
+        <field name="Datasheet"/>
+        <field name="Description">Varistor chống xung (tùy chọn)</field>
+      </fields>
+      <libsource lib="Device" part="Varistor" description="Voltage dependent resistor"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="VDR resistance"/>
+      <property name="ki_fp_filters" value="RV_* Varistor*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>9a2e69ed-54db-505b-975e-589c91e5fa2d</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="SW1">
+      <value>HOC</value>
+      <footprint>NILM:SW_PUSH_6mm</footprint>
+      <description>Nút Học (PB12)</description>
+      <fields>
+        <field name="Footprint">NILM:SW_PUSH_6mm</field>
+        <field name="Datasheet"/>
+        <field name="Description">Nút Học (PB12)</field>
+      </fields>
+      <libsource lib="Switch" part="SW_Push" description="Push button switch, generic, two pins"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="switch normally-open pushbutton push-button"/>
+      <duplicate_pin_numbers_are_jumpers>1</duplicate_pin_numbers_are_jumpers>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>0baf99ef-9fed-5a16-b50a-7b1b87dce6ec</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="SW2">
+      <value>CHON</value>
+      <footprint>NILM:SW_PUSH_6mm</footprint>
+      <description>Nút Chọn (PB13)</description>
+      <fields>
+        <field name="Footprint">NILM:SW_PUSH_6mm</field>
+        <field name="Datasheet"/>
+        <field name="Description">Nút Chọn (PB13)</field>
+      </fields>
+      <libsource lib="Switch" part="SW_Push" description="Push button switch, generic, two pins"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="switch normally-open pushbutton push-button"/>
+      <duplicate_pin_numbers_are_jumpers>1</duplicate_pin_numbers_are_jumpers>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>42fe497f-541b-5eb4-9b5e-b87afcd1fc49</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="T1">
+      <value>220V/9V 200mA (đo áp)</value>
+      <footprint>NILM:Transformer_EI35_2x5_P5.0mm_R21mm</footprint>
+      <description>Biến áp đo áp T1, chạy không tải</description>
+      <fields>
+        <field name="Footprint">NILM:Transformer_EI35_2x5_P5.0mm_R21mm</field>
+        <field name="Datasheet"/>
+        <field name="Description">Biến áp đo áp T1, chạy không tải</field>
+      </fields>
+      <libsource lib="Device" part="Transformer_1P_1S" description="Transformer, single primary, single secondary"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="transformer coil magnet"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>ec75ecfa-c37f-5c99-ad59-b7f83baf232e</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+            <pin num="4"/>
+            <pin num="3"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="T2">
+      <value>220V/9V 200mA (nguồn)</value>
+      <footprint>NILM:Transformer_EI35_2x5_P5.0mm_R21mm</footprint>
+      <description>Biến áp nguồn T2</description>
+      <fields>
+        <field name="Footprint">NILM:Transformer_EI35_2x5_P5.0mm_R21mm</field>
+        <field name="Datasheet"/>
+        <field name="Description">Biến áp nguồn T2</field>
+      </fields>
+      <libsource lib="Device" part="Transformer_1P_1S" description="Transformer, single primary, single secondary"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="transformer coil magnet"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>dd3fb96b-4bee-51b3-8b0c-74efe4f43ffc</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+            <pin num="4"/>
+            <pin num="3"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="TP1">
+      <value>ADC_V</value>
+      <footprint>NILM:TestPoint_THT_D2.5mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:TestPoint_THT_D2.5mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Connector" part="TestPoint" description="test point"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="test point tp"/>
+      <property name="ki_fp_filters" value="Pin* Test*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>bab5772c-9f28-5448-9582-f13fc7df7f9d</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="TP2">
+      <value>ADC_I</value>
+      <footprint>NILM:TestPoint_THT_D2.5mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:TestPoint_THT_D2.5mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Connector" part="TestPoint" description="test point"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="test point tp"/>
+      <property name="ki_fp_filters" value="Pin* Test*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>f1bbf6f5-5ef0-55d1-b6d4-656ddc86deda</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="TP3">
+      <value>GND</value>
+      <footprint>NILM:TestPoint_THT_D2.5mm</footprint>
+      <fields>
+        <field name="Footprint">NILM:TestPoint_THT_D2.5mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Connector" part="TestPoint" description="test point"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="test point tp"/>
+      <property name="ki_fp_filters" value="Pin* Test*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>a4db945a-e30e-5bae-8644-03957a4a23fd</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="U1">
+      <value>L7805CV</value>
+      <footprint>NILM:TO-220-3_Vertical</footprint>
+      <description>Ổn áp 5 V, có tản nhôm kẹp</description>
+      <fields>
+        <field name="Footprint">NILM:TO-220-3_Vertical</field>
+        <field name="Datasheet"/>
+        <field name="Description">Ổn áp 5 V, có tản nhôm kẹp</field>
+      </fields>
+      <libsource lib="Regulator_Linear" part="L7805" description="Positive 1.5A 35V Linear Regulator, Fixed Output 5V, TO-220/TO-263/TO-252"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <property name="ki_keywords" value="Voltage Regulator 1.5A Positive"/>
+      <property name="ki_fp_filters" value="TO?252* TO?263* TO?220*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>94459041-6b99-5560-b7f4-11dc3bbe6c5e</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+            <pin num="3"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="U2">
+      <value>BluePill_STM32F103C8T6</value>
+      <footprint>NILM:BluePill_Socket_2x20_P2.54mm_W15.24mm</footprint>
+      <description>Blue Pill cắm trên đế. PB10 = TX tới PZEM (open-drain), PB11 = RX từ PZEM</description>
+      <fields>
+        <field name="Footprint">NILM:BluePill_Socket_2x20_P2.54mm_W15.24mm</field>
+        <field name="Datasheet"/>
+        <field name="Description">Blue Pill cắm trên đế. PB10 = TX tới PZEM (open-drain), PB11 = RX từ PZEM</field>
+      </fields>
+      <libsource lib="NILM" part="BluePill_STM32F103C8" description="Module Blue Pill STM32F103C8T6 cắm trên 2 hàng rào cái 1x20. Hàng A = chân 1-20 (PB12 ở đầu USB), hàng B = chân 21-40 (VBAT ở đầu SWD), đánh số kiểu DIP"/>
+      <property name="Sheetname" value="NILM_Board"/>
+      <property name="Sheetfile" value="NILM_Board.kicad_sch"/>
+      <jumper_pin_groups>
+        <group>
+          <pin>20</pin>
+          <pin>38</pin>
+        </group>
+        <group>
+          <pin>19</pin>
+          <pin>39</pin>
+          <pin>40</pin>
+        </group>
+      </jumper_pin_groups>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>db7b9a90-c090-5b72-9893-d8ec65868884</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+            <pin num="3"/>
+            <pin num="4"/>
+            <pin num="5"/>
+            <pin num="6"/>
+            <pin num="7"/>
+            <pin num="8"/>
+            <pin num="9"/>
+            <pin num="10"/>
+            <pin num="11"/>
+            <pin num="12"/>
+            <pin num="13"/>
+            <pin num="14"/>
+            <pin num="15"/>
+            <pin num="16"/>
+            <pin num="17"/>
+            <pin num="18"/>
+            <pin num="19"/>
+            <pin num="20"/>
+            <pin num="40"/>
+            <pin num="39"/>
+            <pin num="38"/>
+            <pin num="37"/>
+            <pin num="36"/>
+            <pin num="35"/>
+            <pin num="34"/>
+            <pin num="33"/>
+            <pin num="32"/>
+            <pin num="31"/>
+            <pin num="30"/>
+            <pin num="29"/>
+            <pin num="28"/>
+            <pin num="27"/>
+            <pin num="26"/>
+            <pin num="25"/>
+            <pin num="24"/>
+            <pin num="23"/>
+            <pin num="22"/>
+            <pin num="21"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+  </components>
+  <libparts>
+    <libpart lib="Connector" part="Screw_Terminal_01x02">
+      <description>Generic screw terminal, single row, 01x02, script generated (kicad-library-utils/schlib/autogen/connector/)</description>
+      <footprints>
+        <fp>TerminalBlock*:*</fp>
+      </footprints>
+      <fields>
+        <field name="Reference">J</field>
+        <field name="Value">Screw_Terminal_01x02</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description">Generic screw terminal, single row, 01x02, script generated (kicad-library-utils/schlib/autogen/connector/)</field>
+      </fields>
+      <pins>
+        <pin num="1" name="Pin_1" type="passive"/>
+        <pin num="2" name="Pin_2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="Connector" part="TestPoint">
+      <description>test point</description>
+      <footprints>
+        <fp>Pin*</fp>
+        <fp>Test*</fp>
+      </footprints>
+      <fields>
+        <field name="Reference">TP</field>
+        <field name="Value">TestPoint</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description">test point</field>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="Connector_Generic" part="Conn_01x03">
+      <description>Generic connector, single row, 01x03, script generated (kicad-library-utils/schlib/autogen/connector/)</description>
+      <footprints>
+        <fp>Connector*:*_1x??_*</fp>
+      </footprints>
+      <fields>
+        <field name="Reference">J</field>
+        <field name="Value">Conn_01x03</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description">Generic connector, single row, 01x03, script generated (kicad-library-utils/schlib/autogen/connector/)</field>
+      </fields>
+      <pins>
+        <pin num="1" name="Pin_1" type="passive"/>
+        <pin num="2" name="Pin_2" type="passive"/>
+        <pin num="3" name="Pin_3" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="Connector_Generic" part="Conn_01x04">
+      <description>Generic connector, single row, 01x04, script generated (kicad-library-utils/schlib/autogen/connector/)</description>
+      <footprints>
+        <fp>Connector*:*_1x??_*</fp>
+      </footprints>
+      <fields>
+        <field name="Reference">J</field>
+        <field name="Value">Conn_01x04</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description">Generic connector, single row, 01x04, script generated (kicad-library-utils/schlib/autogen/connector/)</field>
+      </fields>
+      <pins>
+        <pin num="1" name="Pin_1" type="passive"/>
+        <pin num="2" name="Pin_2" type="passive"/>
+        <pin num="3" name="Pin_3" type="passive"/>
+        <pin num="4" name="Pin_4" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="Device" part="Battery_Cell">
+      <description>Single-cell battery</description>
+      <fields>
+        <field name="Reference">BT</field>
+        <field name="Value">Battery_Cell</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description">Single-cell battery</field>
+        <field name="Sim.Device">V</field>
+        <field name="Sim.Type">DC</field>
+        <field name="Sim.Pins">1=+ 2=-</field>
+      </fields>
+      <pins>
+        <pin num="1" name="+" type="passive"/>
+        <pin num="2" name="-" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="Device" part="C">
+      <description>Unpolarized capacitor</description>
+      <footprints>
+        <fp>C_*</fp>
+      </footprints>
+      <fields>
+        <field name="Reference">C</field>
+        <field name="Value">C</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description">Unpolarized capacitor</field>
+      </fields>
+      <pins>
+        <pin num="1" name="" type="passive"/>
+        <pin num="2" name="" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="Device" part="C_Polarized">
+      <description>Polarized capacitor</description>
+      <footprints>
+        <fp>CP_*</fp>
+      </footprints>
+      <fields>
+        <field name="Reference">C</field>
+        <field name="Value">C_Polarized</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description">Polarized capacitor</field>
+      </fields>
+      <pins>
+        <pin num="1" name="" type="passive"/>
+        <pin num="2" name="" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="Device" part="D">
+      <description>Diode</description>
+      <footprints>
+        <fp>TO-???*</fp>
+        <fp>*_Diode_*</fp>
+        <fp>*SingleDiode*</fp>
+        <fp>D_*</fp>
+      </footprints>
+      <fields>
+        <field name="Reference">D</field>
+        <field name="Value">D</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description">Diode</field>
+        <field name="Sim.Device">D</field>
+        <field name="Sim.Pins">1=K 2=A</field>
+      </fields>
+      <pins>
+        <pin num="1" name="K" type="passive"/>
+        <pin num="2" name="A" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="Device" part="Fuse">
+      <description>Fuse</description>
+      <footprints>
+        <fp>*Fuse*</fp>
+      </footprints>
+      <fields>
+        <field name="Reference">F</field>
+        <field name="Value">Fuse</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description">Fuse</field>
+      </fields>
+      <pins>
+        <pin num="1" name="" type="passive"/>
+        <pin num="2" name="" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="Device" part="R">
+      <description>Resistor</description>
+      <footprints>
+        <fp>R_*</fp>
+      </footprints>
+      <fields>
+        <field name="Reference">R</field>
+        <field name="Value">R</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description">Resistor</field>
+      </fields>
+      <pins>
+        <pin num="1" name="" type="passive"/>
+        <pin num="2" name="" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="Device" part="Transformer_1P_1S">
+      <description>Transformer, single primary, single secondary</description>
+      <fields>
+        <field name="Reference">T</field>
+        <field name="Value">Transformer_1P_1S</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description">Transformer, single primary, single secondary</field>
+      </fields>
+      <pins>
+        <pin num="1" name="AA" type="passive"/>
+        <pin num="2" name="AB" type="passive"/>
+        <pin num="3" name="SA" type="passive"/>
+        <pin num="4" name="SB" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="Device" part="Varistor">
+      <description>Voltage dependent resistor</description>
+      <footprints>
+        <fp>RV_*</fp>
+        <fp>Varistor*</fp>
+      </footprints>
+      <fields>
+        <field name="Reference">RV</field>
+        <field name="Value">Varistor</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description">Voltage dependent resistor</field>
+        <field name="Sim.Name">kicad_builtin_varistor</field>
+        <field name="Sim.Device">SUBCKT</field>
+        <field name="Sim.Pins">1=A 2=B</field>
+        <field name="Sim.Params">threshold=1k</field>
+        <field name="Sim.Library">${KICAD9_SYMBOL_DIR}/Simulation_SPICE.sp</field>
+      </fields>
+      <pins>
+        <pin num="1" name="" type="passive"/>
+        <pin num="2" name="" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="Mechanical" part="MountingHole">
+      <description>Mounting Hole without connection</description>
+      <footprints>
+        <fp>MountingHole*</fp>
+      </footprints>
+      <fields>
+        <field name="Reference">H</field>
+        <field name="Value">MountingHole</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description">Mounting Hole without connection</field>
+      </fields>
+    </libpart>
+    <libpart lib="NILM" part="BluePill_STM32F103C8">
+      <description>Module Blue Pill STM32F103C8T6 cắm trên 2 hàng rào cái 1x20. Hàng A = chân 1-20 (PB12 ở đầu USB), hàng B = chân 21-40 (VBAT ở đầu SWD), đánh số kiểu DIP</description>
+      <fields>
+        <field name="Reference">U</field>
+        <field name="Value">BluePill_STM32F103C8</field>
+        <field name="Footprint">NILM:BluePill_Socket_2x20_P2.54mm_W15.24mm</field>
+        <field name="Datasheet"/>
+        <field name="Description">Module Blue Pill STM32F103C8T6 cắm trên 2 hàng rào cái 1x20. Hàng A = chân 1-20 (PB12 ở đầu USB), hàng B = chân 21-40 (VBAT ở đầu SWD), đánh số kiểu DIP</field>
+      </fields>
+      <pins>
+        <pin num="1" name="PB12" type="passive"/>
+        <pin num="2" name="PB13" type="passive"/>
+        <pin num="3" name="PB14" type="passive"/>
+        <pin num="4" name="PB15" type="passive"/>
+        <pin num="5" name="PA8" type="passive"/>
+        <pin num="6" name="PA9" type="passive"/>
+        <pin num="7" name="PA10" type="passive"/>
+        <pin num="8" name="PA11" type="passive"/>
+        <pin num="9" name="PA12" type="passive"/>
+        <pin num="10" name="PA15" type="passive"/>
+        <pin num="11" name="PB3" type="passive"/>
+        <pin num="12" name="PB4" type="passive"/>
+        <pin num="13" name="PB5" type="passive"/>
+        <pin num="14" name="PB6" type="passive"/>
+        <pin num="15" name="PB7" type="passive"/>
+        <pin num="16" name="PB8" type="passive"/>
+        <pin num="17" name="PB9" type="passive"/>
+        <pin num="18" name="5V" type="passive"/>
+        <pin num="19" name="GND" type="passive"/>
+        <pin num="20" name="3V3" type="passive"/>
+        <pin num="21" name="VBAT" type="passive"/>
+        <pin num="22" name="PC13" type="passive"/>
+        <pin num="23" name="PC14" type="passive"/>
+        <pin num="24" name="PC15" type="passive"/>
+        <pin num="25" name="PA0" type="passive"/>
+        <pin num="26" name="PA1" type="passive"/>
+        <pin num="27" name="PA2" type="passive"/>
+        <pin num="28" name="PA3" type="passive"/>
+        <pin num="29" name="PA4" type="passive"/>
+        <pin num="30" name="PA5" type="passive"/>
+        <pin num="31" name="PA6" type="passive"/>
+        <pin num="32" name="PA7" type="passive"/>
+        <pin num="33" name="PB0" type="passive"/>
+        <pin num="34" name="PB1" type="passive"/>
+        <pin num="35" name="PB10" type="passive"/>
+        <pin num="36" name="PB11" type="passive"/>
+        <pin num="37" name="NRST" type="passive"/>
+        <pin num="38" name="3V3" type="passive"/>
+        <pin num="39" name="GND" type="passive"/>
+        <pin num="40" name="GND" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="Regulator_Linear" part="L7805">
+      <description>Positive 1.5A 35V Linear Regulator, Fixed Output 5V, TO-220/TO-263/TO-252</description>
+      <docs>http://www.st.com/content/ccc/resource/technical/document/datasheet/41/4f/b3/b0/12/d4/47/88/CD00000444.pdf/files/CD00000444.pdf/jcr:content/translations/en.CD00000444.pdf</docs>
+      <footprints>
+        <fp>TO?252*</fp>
+        <fp>TO?263*</fp>
+        <fp>TO?220*</fp>
+      </footprints>
+      <fields>
+        <field name="Reference">U</field>
+        <field name="Value">L7805</field>
+        <field name="Footprint"/>
+        <field name="Datasheet">http://www.st.com/content/ccc/resource/technical/document/datasheet/41/4f/b3/b0/12/d4/47/88/CD00000444.pdf/files/CD00000444.pdf/jcr:content/translations/en.CD00000444.pdf</field>
+        <field name="Description">Positive 1.5A 35V Linear Regulator, Fixed Output 5V, TO-220/TO-263/TO-252</field>
+      </fields>
+      <pins>
+        <pin num="1" name="IN" type="power_in"/>
+        <pin num="2" name="GND" type="power_in"/>
+        <pin num="3" name="OUT" type="power_out"/>
+      </pins>
+    </libpart>
+    <libpart lib="Switch" part="SW_Push">
+      <description>Push button switch, generic, two pins</description>
+      <fields>
+        <field name="Reference">SW</field>
+        <field name="Value">SW_Push</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description">Push button switch, generic, two pins</field>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+  </libparts>
+  <libraries>
+    <library logical="Connector">
+      <uri>${KICAD10_SYMBOL_DIR}/Connector.kicad_sym</uri>
+    </library>
+    <library logical="Connector_Generic">
+      <uri>${KICAD10_SYMBOL_DIR}/Connector_Generic.kicad_sym</uri>
+    </library>
+    <library logical="Device">
+      <uri>${KICAD10_SYMBOL_DIR}/Device.kicad_sym</uri>
+    </library>
+    <library logical="Mechanical">
+      <uri>${KICAD10_SYMBOL_DIR}/Mechanical.kicad_sym</uri>
+    </library>
+    <library logical="NILM">
+      <uri>${KIPRJMOD}/lib/NILM.kicad_sym</uri>
+    </library>
+    <library logical="Regulator_Linear">
+      <uri>${KICAD10_SYMBOL_DIR}/Regulator_Linear.kicad_sym</uri>
+    </library>
+    <library logical="Switch">
+      <uri>${KICAD10_SYMBOL_DIR}/Switch.kicad_sym</uri>
+    </library>
+  </libraries>
+  <nets>
+    <net code="1" name="+3V3" class="Default">
+      <node ref="D5" pin="1" pinfunction="K_1" pintype="passive"/>
+      <node ref="D7" pin="1" pinfunction="K_1" pintype="passive"/>
+      <node ref="J7" pin="1" pinfunction="Pin_1_1" pintype="passive"/>
+      <node ref="R5" pin="1" pintype="passive"/>
+      <node ref="R7" pin="1" pintype="passive"/>
+      <node ref="U2" pin="20" pinfunction="3V3_20" pintype="passive"/>
+      <node ref="U2" pin="38" pinfunction="3V3_38" pintype="passive"/>
+    </net>
+    <net code="2" name="+5V" class="POWER">
+      <node ref="C2" pin="1" pintype="passive"/>
+      <node ref="C6" pin="1" pintype="passive"/>
+      <node ref="J5" pin="1" pinfunction="Pin_1_1" pintype="passive"/>
+      <node ref="U1" pin="3" pinfunction="OUT_3" pintype="power_out"/>
+      <node ref="U2" pin="18" pinfunction="5V_18" pintype="passive"/>
+    </net>
+    <net code="3" name="/AC1" class="POWER">
+      <node ref="D1" pin="2" pinfunction="A_2" pintype="passive"/>
+      <node ref="D3" pin="1" pinfunction="K_1" pintype="passive"/>
+      <node ref="T2" pin="4" pinfunction="SB_4" pintype="passive"/>
+    </net>
+    <net code="4" name="/AC2" class="POWER">
+      <node ref="D2" pin="2" pinfunction="A_2" pintype="passive"/>
+      <node ref="D4" pin="1" pinfunction="K_1" pintype="passive"/>
+      <node ref="T2" pin="3" pinfunction="SA_3" pintype="passive"/>
+    </net>
+    <net code="5" name="/ADC_I" class="Default">
+      <node ref="C10" pin="1" pintype="passive"/>
+      <node ref="D7" pin="2" pinfunction="A_2" pintype="passive"/>
+      <node ref="D8" pin="1" pinfunction="K_1" pintype="passive"/>
+      <node ref="R4" pin="2" pintype="passive"/>
+      <node ref="TP2" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="U2" pin="26" pinfunction="PA1_26" pintype="passive"/>
+    </net>
+    <net code="6" name="/ADC_V" class="Default">
+      <node ref="C9" pin="1" pintype="passive"/>
+      <node ref="D5" pin="2" pinfunction="A_2" pintype="passive"/>
+      <node ref="D6" pin="1" pinfunction="K_1" pintype="passive"/>
+      <node ref="R1" pin="2" pintype="passive"/>
+      <node ref="R2" pin="1" pintype="passive"/>
+      <node ref="TP1" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="U2" pin="25" pinfunction="PA0_25" pintype="passive"/>
+    </net>
+    <net code="7" name="/BTN_LEARN" class="Default">
+      <node ref="C7" pin="1" pintype="passive"/>
+      <node ref="SW1" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="U2" pin="1" pinfunction="PB12_1" pintype="passive"/>
+    </net>
+    <net code="8" name="/BTN_SEL" class="Default">
+      <node ref="C8" pin="1" pintype="passive"/>
+      <node ref="SW2" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="U2" pin="2" pinfunction="PB13_2" pintype="passive"/>
+    </net>
+    <net code="9" name="/CT_P" class="Default">
+      <node ref="J2" pin="1" pinfunction="Pin_1_1" pintype="passive"/>
+      <node ref="R3" pin="1" pintype="passive"/>
+      <node ref="R4" pin="1" pintype="passive"/>
+    </net>
+    <net code="10" name="/L" class="MAINS">
+      <node ref="F1" pin="1" pintype="passive"/>
+      <node ref="J1" pin="2" pinfunction="Pin_2_2" pintype="passive"/>
+    </net>
+    <net code="11" name="/L_F" class="MAINS">
+      <node ref="F1" pin="2" pintype="passive"/>
+      <node ref="J3" pin="2" pinfunction="Pin_2_2" pintype="passive"/>
+      <node ref="RV1" pin="1" pintype="passive"/>
+      <node ref="T1" pin="2" pinfunction="AB_2" pintype="passive"/>
+      <node ref="T2" pin="1" pinfunction="AA_1" pintype="passive"/>
+    </net>
+    <net code="12" name="/N" class="MAINS">
+      <node ref="J1" pin="1" pinfunction="Pin_1_1" pintype="passive"/>
+      <node ref="J3" pin="1" pinfunction="Pin_1_1" pintype="passive"/>
+      <node ref="RV1" pin="2" pintype="passive"/>
+      <node ref="T1" pin="1" pinfunction="AA_1" pintype="passive"/>
+      <node ref="T2" pin="2" pinfunction="AB_2" pintype="passive"/>
+    </net>
+    <net code="13" name="/PZ_RX" class="Default">
+      <node ref="J5" pin="2" pinfunction="Pin_2_2" pintype="passive"/>
+      <node ref="U2" pin="35" pinfunction="PB10_35" pintype="passive"/>
+    </net>
+    <net code="14" name="/PZ_TX" class="Default">
+      <node ref="J5" pin="3" pinfunction="Pin_3_3" pintype="passive"/>
+      <node ref="U2" pin="36" pinfunction="PB11_36" pintype="passive"/>
+    </net>
+    <net code="15" name="/SCL" class="Default">
+      <node ref="J7" pin="4" pinfunction="Pin_4_4" pintype="passive"/>
+      <node ref="U2" pin="14" pinfunction="PB6_14" pintype="passive"/>
+    </net>
+    <net code="16" name="/SDA" class="Default">
+      <node ref="J7" pin="3" pinfunction="Pin_3_3" pintype="passive"/>
+      <node ref="U2" pin="15" pinfunction="PB7_15" pintype="passive"/>
+    </net>
+    <net code="17" name="/UART_RX" class="Default">
+      <node ref="J6" pin="3" pinfunction="Pin_3_3" pintype="passive"/>
+      <node ref="U2" pin="7" pinfunction="PA10_7" pintype="passive"/>
+    </net>
+    <net code="18" name="/UART_TX" class="Default">
+      <node ref="J6" pin="2" pinfunction="Pin_2_2" pintype="passive"/>
+      <node ref="U2" pin="6" pinfunction="PA9_6" pintype="passive"/>
+    </net>
+    <net code="19" name="/VBAT" class="Default">
+      <node ref="BT1" pin="1" pinfunction="+_1" pintype="passive"/>
+      <node ref="U2" pin="21" pinfunction="VBAT_21" pintype="passive"/>
+    </net>
+    <net code="20" name="/VMID_I" class="Default">
+      <node ref="C4" pin="1" pintype="passive"/>
+      <node ref="J2" pin="2" pinfunction="Pin_2_2" pintype="passive"/>
+      <node ref="R3" pin="2" pintype="passive"/>
+      <node ref="R7" pin="2" pintype="passive"/>
+      <node ref="R8" pin="1" pintype="passive"/>
+    </net>
+    <net code="21" name="/VMID_V" class="Default">
+      <node ref="C3" pin="1" pintype="passive"/>
+      <node ref="R2" pin="2" pintype="passive"/>
+      <node ref="R5" pin="2" pintype="passive"/>
+      <node ref="R6" pin="1" pintype="passive"/>
+    </net>
+    <net code="22" name="/VRAW" class="POWER">
+      <node ref="C1" pin="1" pintype="passive"/>
+      <node ref="C5" pin="1" pintype="passive"/>
+      <node ref="D1" pin="1" pinfunction="K_1" pintype="passive"/>
+      <node ref="D2" pin="1" pinfunction="K_1" pintype="passive"/>
+      <node ref="U1" pin="1" pinfunction="IN_1" pintype="power_in"/>
+    </net>
+    <net code="23" name="/V_SEC" class="Default">
+      <node ref="R1" pin="1" pintype="passive"/>
+      <node ref="T1" pin="3" pinfunction="SA_3" pintype="passive"/>
+    </net>
+    <net code="24" name="GND" class="Default">
+      <node ref="BT1" pin="2" pinfunction="-_2" pintype="passive"/>
+      <node ref="C1" pin="2" pintype="passive"/>
+      <node ref="C10" pin="2" pintype="passive"/>
+      <node ref="C2" pin="2" pintype="passive"/>
+      <node ref="C3" pin="2" pintype="passive"/>
+      <node ref="C4" pin="2" pintype="passive"/>
+      <node ref="C5" pin="2" pintype="passive"/>
+      <node ref="C6" pin="2" pintype="passive"/>
+      <node ref="C7" pin="2" pintype="passive"/>
+      <node ref="C8" pin="2" pintype="passive"/>
+      <node ref="C9" pin="2" pintype="passive"/>
+      <node ref="D3" pin="2" pinfunction="A_2" pintype="passive"/>
+      <node ref="D4" pin="2" pinfunction="A_2" pintype="passive"/>
+      <node ref="D6" pin="2" pinfunction="A_2" pintype="passive"/>
+      <node ref="D8" pin="2" pinfunction="A_2" pintype="passive"/>
+      <node ref="J5" pin="4" pinfunction="Pin_4_4" pintype="passive"/>
+      <node ref="J6" pin="1" pinfunction="Pin_1_1" pintype="passive"/>
+      <node ref="J7" pin="2" pinfunction="Pin_2_2" pintype="passive"/>
+      <node ref="R6" pin="2" pintype="passive"/>
+      <node ref="R8" pin="2" pintype="passive"/>
+      <node ref="SW1" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="SW2" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="T1" pin="4" pinfunction="SB_4" pintype="passive"/>
+      <node ref="TP3" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="U1" pin="2" pinfunction="GND_2" pintype="power_in"/>
+      <node ref="U2" pin="19" pinfunction="GND_19" pintype="passive"/>
+      <node ref="U2" pin="39" pinfunction="GND_39" pintype="passive"/>
+      <node ref="U2" pin="40" pinfunction="GND_40" pintype="passive"/>
+    </net>
+    <net code="25" name="unconnected-(U2-NRST-Pad37)" class="Default">
+      <node ref="U2" pin="37" pinfunction="NRST_37" pintype="passive+no_connect"/>
+    </net>
+    <net code="26" name="unconnected-(U2-PA2-Pad27)" class="Default">
+      <node ref="U2" pin="27" pinfunction="PA2_27" pintype="passive+no_connect"/>
+    </net>
+    <net code="27" name="unconnected-(U2-PA3-Pad28)" class="Default">
+      <node ref="U2" pin="28" pinfunction="PA3_28" pintype="passive+no_connect"/>
+    </net>
+    <net code="28" name="unconnected-(U2-PA4-Pad29)" class="Default">
+      <node ref="U2" pin="29" pinfunction="PA4_29" pintype="passive+no_connect"/>
+    </net>
+    <net code="29" name="unconnected-(U2-PA5-Pad30)" class="Default">
+      <node ref="U2" pin="30" pinfunction="PA5_30" pintype="passive+no_connect"/>
+    </net>
+    <net code="30" name="unconnected-(U2-PA6-Pad31)" class="Default">
+      <node ref="U2" pin="31" pinfunction="PA6_31" pintype="passive+no_connect"/>
+    </net>
+    <net code="31" name="unconnected-(U2-PA7-Pad32)" class="Default">
+      <node ref="U2" pin="32" pinfunction="PA7_32" pintype="passive+no_connect"/>
+    </net>
+    <net code="32" name="unconnected-(U2-PA8-Pad5)" class="Default">
+      <node ref="U2" pin="5" pinfunction="PA8_5" pintype="passive+no_connect"/>
+    </net>
+    <net code="33" name="unconnected-(U2-PA11-Pad8)" class="Default">
+      <node ref="U2" pin="8" pinfunction="PA11_8" pintype="passive+no_connect"/>
+    </net>
+    <net code="34" name="unconnected-(U2-PA12-Pad9)" class="Default">
+      <node ref="U2" pin="9" pinfunction="PA12_9" pintype="passive+no_connect"/>
+    </net>
+    <net code="35" name="unconnected-(U2-PA15-Pad10)" class="Default">
+      <node ref="U2" pin="10" pinfunction="PA15_10" pintype="passive+no_connect"/>
+    </net>
+    <net code="36" name="unconnected-(U2-PB0-Pad33)" class="Default">
+      <node ref="U2" pin="33" pinfunction="PB0_33" pintype="passive+no_connect"/>
+    </net>
+    <net code="37" name="unconnected-(U2-PB1-Pad34)" class="Default">
+      <node ref="U2" pin="34" pinfunction="PB1_34" pintype="passive+no_connect"/>
+    </net>
+    <net code="38" name="unconnected-(U2-PB3-Pad11)" class="Default">
+      <node ref="U2" pin="11" pinfunction="PB3_11" pintype="passive+no_connect"/>
+    </net>
+    <net code="39" name="unconnected-(U2-PB4-Pad12)" class="Default">
+      <node ref="U2" pin="12" pinfunction="PB4_12" pintype="passive+no_connect"/>
+    </net>
+    <net code="40" name="unconnected-(U2-PB5-Pad13)" class="Default">
+      <node ref="U2" pin="13" pinfunction="PB5_13" pintype="passive+no_connect"/>
+    </net>
+    <net code="41" name="unconnected-(U2-PB8-Pad16)" class="Default">
+      <node ref="U2" pin="16" pinfunction="PB8_16" pintype="passive+no_connect"/>
+    </net>
+    <net code="42" name="unconnected-(U2-PB9-Pad17)" class="Default">
+      <node ref="U2" pin="17" pinfunction="PB9_17" pintype="passive+no_connect"/>
+    </net>
+    <net code="43" name="unconnected-(U2-PB14-Pad3)" class="Default">
+      <node ref="U2" pin="3" pinfunction="PB14_3" pintype="passive+no_connect"/>
+    </net>
+    <net code="44" name="unconnected-(U2-PB15-Pad4)" class="Default">
+      <node ref="U2" pin="4" pinfunction="PB15_4" pintype="passive+no_connect"/>
+    </net>
+    <net code="45" name="unconnected-(U2-PC13-Pad22)" class="Default">
+      <node ref="U2" pin="22" pinfunction="PC13_22" pintype="passive+no_connect"/>
+    </net>
+    <net code="46" name="unconnected-(U2-PC14-Pad23)" class="Default">
+      <node ref="U2" pin="23" pinfunction="PC14_23" pintype="passive+no_connect"/>
+    </net>
+    <net code="47" name="unconnected-(U2-PC15-Pad24)" class="Default">
+      <node ref="U2" pin="24" pinfunction="PC15_24" pintype="passive+no_connect"/>
+    </net>
+  </nets>
+</export>

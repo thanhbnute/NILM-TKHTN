@@ -1,0 +1,28 @@
+* Mô hình mô phỏng cho bo NILM (giống sim/ngspice/run_ngspice.py). Thông số biến áp: docs/03 mục 2.
+.model D1N4148 D(IS=4.352n N=1.906 RS=0.6458 BV=110 IBV=0.0001 CJO=7.048p VJ=0.869 M=0.03 FC=0.5 TT=3.48n)
+.model D1N4007 D(IS=7.02767n RS=0.0341512 N=1.80803 EG=1.05743 XTI=5 BV=1000 IBV=5e-08 CJO=1e-11 VJ=0.7 M=0.5 FC=0.5 TT=1e-07)
+
+* Biến áp 220 V / 9 V 200 mA: 2 cuộn ghép. ls = điện cảm thứ cấp (0.125 H -> 11 V không tải ở 220 V)
+* CW = điện dung vòng dây thứ cấp. Ở 50 Hz là 3,2 MOhm nên không đổi số đo, nhưng thiếu nó thì lúc diode cầu ngắt,
+* điện cảm rò dao động ở tần số MHz và ngspice hay dừng với lỗi "Timestep too small".
+.subckt TRAN P1 P2 S1 S2 params: ls=0.125 lp=50 rp=1k rs=5
+RP P1 PI {rp}
+LP PI P2 {lp}
+RS S1 SI {rs}
+LS SI S2 {ls}
+KT LP LS 0.999
+CW S1 S2 1n
+.ends TRAN
+
+* L7805 mô hình hành vi: ra min(5 V, Vin - 2 V), dòng vào = dòng ra + 5 mA tĩnh
+.subckt L7805 IN GND OUT
+BREG OI GND V = min(5.0, max(V(IN,GND)-2.0, 0))
+VSNS OI OUT 0
+FIN IN GND VSNS 1
+BIQ IN GND I = 5m*min(1, max(V(IN,GND), 0))
+.ends L7805
+
+* Lưới điện: vpk = biên độ đỉnh (V), tcut = thời điểm mất điện (s); 100 = không mất điện
+.subckt MAINS L N params: vpk=311 tcut=100
+BAC L N V = {vpk}*sin(2*3.14159265358979*50*time)*u({tcut}-time)
+.ends MAINS
