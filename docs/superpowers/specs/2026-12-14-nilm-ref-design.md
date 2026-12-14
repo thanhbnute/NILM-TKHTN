@@ -64,6 +64,13 @@ cùng kết quả với bản Python trên cùng dữ liệu.
 
 ## Bản C (ngày mai, kế hoạch riêng sau khi Python đạt)
 
+Cập nhật 14/12/2026: bản C xong trên PC, nhánh `nilm-c`, kế hoạch `docs/superpowers/plans/2026-12-14-nilm-c.md`,
+sổ `…-nilm-c-ledger.md`.
+- Khớp từng bit với Python: 128 quyết định, 0 lệch.
+- RAM 18.896 / 19.456 B, flash 55.872 / 61.440 B. Người dùng đã duyệt nâng giới hạn C4 và cho Debug dịch bằng `-Os`.
+- Bộ đệm chụp mẫu vẫn giữ.
+- Chưa thử trên mạch thật.
+
 - Thêm lớp `App/nilm/` và task T_NILM (có sẵn trong docs/00 B3.3).
 - Test so khớp từng bit với vector của Python.
 - Tập học lưu ở trang flash riêng, không dùng chung trang với hiệu chuẩn.
