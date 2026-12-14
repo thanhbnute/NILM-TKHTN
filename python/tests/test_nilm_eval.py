@@ -152,6 +152,57 @@ class TestTrainBytes(unittest.TestCase):
         self.assertEqual(ev.train_crc(train), CRC_AB)
 
 
+class FakeLink:
+    """Link giả: ghi lại các dòng lệnh, trả lời dựng sẵn ("nilm" trả crc đã cho)."""
+
+    def __init__(self, crc: int, fail_on: str | None = None) -> None:
+        self.lines: list[str] = []
+        self.crc = crc
+        self.fail_on = fail_on
+
+    def command(self, line: str, timeout: float = 1.0) -> str:
+        self.lines.append(line)
+        if self.fail_on is not None and line.startswith(self.fail_on):
+            return "ERR 8 FULL"
+        if line == "nilm":
+            return f"OK nilm n=2 cls=2 crc=0x{self.crc:08X} fit=1 run=0 ev=0 unk=0 lock=0 lost=0 learn=- load=OK"
+        return "OK " + line
+
+
+def quiet_upload(link, train, save):
+    """upload() in tiếng Việt: gom vào StringIO (console Windows cp1252 không in được)"""
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()):
+        return ev.upload(link, train, save=save)
+
+
+class TestUpload(unittest.TestCase):
+    TRAIN = [((100, 2, 3), "a"), ((65535, 0, 7), "b")]
+
+    def test_upload_ok(self):
+        link = FakeLink(CRC_AB)
+        self.assertEqual(quiet_upload(link, self.TRAIN, save=True), 0)
+        self.assertEqual(link.lines, ["nilm clr", "nilm add a 100 2 3", "nilm add b 65535 0 7", "nilm", "nilm save"])
+
+    def test_upload_crc_mismatch(self):
+        link = FakeLink(CRC_AB ^ 1)
+        self.assertEqual(quiet_upload(link, self.TRAIN, save=True), 1)
+        self.assertEqual(link.lines, ["nilm clr", "nilm add a 100 2 3", "nilm add b 65535 0 7", "nilm"])
+        link = FakeLink(CRC_AB, fail_on="nilm add b")
+        self.assertEqual(quiet_upload(link, self.TRAIN, save=True), 1)
+        self.assertEqual(link.lines, ["nilm clr", "nilm add a 100 2 3", "nilm add b 65535 0 7"])
+
+
+class TestScore(unittest.TestCase):
+    def test_score_lcs(self):
+        exp = [("bat", "a"), ("tat", "a"), ("bat", "b"), ("tat", "b")]
+        got = [("bat", "a"), ("bat", "x"), ("tat", "a"), ("tat", "b")]
+        self.assertEqual(ev.score(exp, got), (3, 4))
+        self.assertEqual(ev.score(exp, []), (0, 4))
+        self.assertEqual(ev.score([], got), (0, 0))
+
+
 CRC_AB = 0xEF97   # CRC16-MODBUS của train_bytes(train ở trên); test C nilm_train_crc_matches_python dùng lại
 
 

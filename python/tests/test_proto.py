@@ -80,6 +80,18 @@ class TestParser(unittest.TestCase):
 
 
 class TestUnpack(unittest.TestCase):
+    def test_unpack_nilm_ev(self):
+        # bố cục proto_nilm_ev_t của bản C (32 B): t_ms u32 | act u8 | flags u8 | n_run u8 | rsv u8 | 3 × i32 | tên 12 B
+        raw = struct.pack("<IBBBBiii12s", 123456, 1, 3, 2, 0, -14000, 25, -310, b"ban_ui")
+        self.assertEqual(len(raw), 32)
+        self.assertEqual(struct.calcsize(np_.NILM_EV_FMT), 32)
+        self.assertEqual(np_.T_NILM_EV, 5)
+        d = np_.unpack_nilm_ev(raw)
+        self.assertEqual(d, {"t_ms": 123456, "act": 1, "flags": 3, "n_run": 2, "dp_dW": -14000, "dq_dvar": 25,
+                             "dh3_mA": -310, "name": "ban_ui"})
+        self.assertEqual(np_.unpack_nilm_ev(raw[:28] + bytes(4))["name"], "ban_ui")
+        self.assertEqual(np_.unpack_nilm_ev(raw[:20] + bytes(12))["name"], "")
+
     def test_unpack_meas(self):
         raw = struct.pack("<IiiiiHHHHHBB", 1000, 230000, 5000, 9200, -6900, 800, 5000, 12, 3, 42, 0, 1)
         m = np_.unpack_meas(raw)
