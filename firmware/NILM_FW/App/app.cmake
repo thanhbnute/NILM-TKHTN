@@ -51,6 +51,7 @@ set(APP_SRC_DSP
     ${APP_DIR}/dsp/dsp_power.c
 )
 set(APP_SRC_NILM
+    ${APP_DIR}/nilm/nilm_core.c
     ${APP_DIR}/nilm/nilm_dec.c
     ${APP_DIR}/nilm/nilm_det.c
     ${APP_DIR}/nilm/nilm_knn.c

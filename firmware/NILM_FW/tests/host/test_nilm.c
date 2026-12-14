@@ -5,6 +5,7 @@
 #include "app_config.h"
 #include "app_err.h"
 #include "meas_frame.h"
+#include "nilm_core.h"
 #include "nilm_dec.h"
 #include "nilm_det.h"
 #include "nilm_knn.h"
@@ -355,4 +356,130 @@ TEST(nilm_knn_extremes_no_overflow)
     const int32_t q2[3] = {65535, 65535, 65535};
     CHECK_EQ(nilm_knn_classify(&k, &t, q2, &best), -1);
     CHECK_EQ(best, 844399160524800LL);                   /* 3 × (65535·256)² */
+}
+
+/* ---- Nilm: thiết bị đang chạy, học */
+typedef struct {
+    nilm_core_t core;
+    nilm_knn_t knn;
+    nilm_train_t train;
+    uint32_t t_ms;
+    uint32_t n_dec;                     /* số quyết định */
+    nilm_decision_t last;               /* quyết định cuối */
+} core_run_t;
+
+static void core_run_init(core_run_t *r)
+{
+    nilm_core_init(&r->core);
+    nilm_train_clear(&r->train);
+    nilm_knn_fit(&r->knn, &r->train);
+    r->t_ms = 0U;
+    r->n_dec = 0U;
+    memset(&r->last, 0, sizeof r->last);
+}
+
+/* Đẩy cnt mẫu 10 Hz như nhau (q = p/100 nếu q < 0) */
+static void core_feed(core_run_t *r, uint32_t cnt, int32_t p, int32_t q, int32_t h3)
+{
+    for (uint32_t k = 0; k < cnt; k++) {
+        const nilm_sample_t s = {r->t_ms, p, q < 0 ? p / 100 : q, h3, p / 22};
+        nilm_decision_t d;
+        if (nilm_core_push(&r->core, &r->knn, &r->train, &s, &d)) {
+            r->last = d;
+            r->n_dec++;
+        }
+        r->t_ms += 100U;
+    }
+}
+
+TEST(nilm_core_learn_on_event)
+{
+    static core_run_t r;
+    core_run_init(&r);
+    nilm_core_learn(&r.core, "quat");
+    core_feed(&r, 20U, 0, 0, 0);
+    core_feed(&r, 30U, 2620, 1650, 5);                  /* quạt 262 W bật */
+    CHECK_EQ(r.n_dec, 1);
+    CHECK_EQ(r.last.act, NILM_ACT_ON);
+    CHECK_EQ(r.last.cls, 0);
+    CHECK(r.last.learned);
+    CHECK_EQ(r.last.dp_dW, 2620);
+    CHECK_EQ(r.train.n, 1);
+    CHECK_EQ(r.knn.n, 1);                               /* đã fit lại */
+    CHECK_EQ(r.core.learn[0], '\0');
+    CHECK_EQ(r.core.n_run, 1);
+    core_feed(&r, 30U, 0, 0, 0);                         /* tắt */
+    CHECK_EQ(r.n_dec, 2);
+    CHECK_EQ(r.last.act, NILM_ACT_OFF);
+    CHECK_EQ(r.last.cls, 0);
+    CHECK(!r.last.learned);
+    CHECK_EQ(r.core.n_run, 0);
+}
+
+TEST(nilm_core_learn_off_does_not_consume)
+{
+    static core_run_t r;
+    core_run_init(&r);
+    core_feed(&r, 20U, 0, 0, 0);
+    core_feed(&r, 30U, 2620, 1650, 5);                  /* bật khi chưa học: không xác định */
+    CHECK_EQ(r.n_dec, 1);
+    CHECK_EQ(r.last.cls, -1);
+    nilm_core_learn(&r.core, "quat");
+    core_feed(&r, 30U, 0, 0, 0);                         /* TẮT tới trước */
+    CHECK_EQ(r.n_dec, 2);
+    CHECK_EQ(r.last.act, NILM_ACT_OFF);
+    CHECK_EQ(r.last.cls, -1);
+    CHECK_STR(r.core.learn, "quat");                     /* lượt học vẫn còn */
+    CHECK_EQ(r.train.n, 0);
+    core_feed(&r, 30U, 2620, 1650, 5);                  /* BẬT sau đó được học */
+    CHECK_EQ(r.n_dec, 3);
+    CHECK_EQ(r.last.act, NILM_ACT_ON);
+    CHECK(r.last.learned);
+    CHECK_EQ(r.last.cls, 0);
+    CHECK_EQ(r.train.n, 1);
+}
+
+TEST(nilm_core_learn_full_cancels)
+{
+    static core_run_t r;
+    core_run_init(&r);
+    for (uint32_t i = 0; i < NILM_TRAIN_MAX; i++) {
+        train_add3(&r.train, "a", 10000, 100, 0);
+    }
+    nilm_knn_fit(&r.knn, &r.train);
+    nilm_core_learn(&r.core, "x");
+    core_feed(&r, 20U, 0, 0, 0);
+    core_feed(&r, 30U, 2620, 1650, 5);
+    CHECK_EQ(r.n_dec, 1);
+    CHECK_EQ(r.last.act, NILM_ACT_ON);
+    CHECK(!r.last.learned);                              /* đầy: hủy học, phân lớp như thường */
+    CHECK_EQ(r.last.cls, -1);
+    CHECK_EQ(r.core.learn[0], '\0');
+    CHECK_EQ(r.train.n, 64);
+    CHECK_EQ(r.train.n_cls, 1);
+}
+
+TEST(nilm_core_reon_keeps_order)
+{
+    static core_run_t r;
+    core_run_init(&r);
+    train_add3(&r.train, "a", 10000, 100, 0);
+    train_add3(&r.train, "a", 10100, 110, 0);
+    train_add3(&r.train, "a", 9900, 90, 0);
+    train_add3(&r.train, "b", 3000, 30, 0);
+    train_add3(&r.train, "b", 3050, 35, 0);
+    train_add3(&r.train, "b", 2950, 25, 0);
+    nilm_knn_fit(&r.knn, &r.train);
+    core_feed(&r, 20U, 0, -1, 0);
+    core_feed(&r, 30U, 10000, -1, 0);                    /* BẬT A */
+    CHECK_EQ(r.last.cls, 0);
+    core_feed(&r, 30U, 13000, -1, 0);                    /* BẬT B */
+    CHECK_EQ(r.last.cls, 1);
+    core_feed(&r, 30U, 23000, -1, 0);                    /* BẬT A lần nữa: ghi đè tại chỗ */
+    CHECK_EQ(r.n_dec, 3);
+    CHECK_EQ(r.last.act, NILM_ACT_ON);
+    CHECK_EQ(r.last.cls, 0);
+    CHECK_EQ(r.core.n_run, 2);
+    CHECK_EQ(r.core.run[0].cls, 0);
+    CHECK_EQ(r.core.run[1].cls, 1);
 }
