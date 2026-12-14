@@ -53,6 +53,8 @@ set(APP_SRC_DSP
 set(APP_SRC_NILM
     ${APP_DIR}/nilm/nilm_dec.c
     ${APP_DIR}/nilm/nilm_det.c
+    ${APP_DIR}/nilm/nilm_knn.c
+    ${APP_DIR}/nilm/nilm_train.c
 )
 set(APP_SRC_DEVICES
     ${APP_DIR}/devices/dev_pzem.c

@@ -44,6 +44,8 @@ PASS
 | dsp | `dsp_power.h` | Cộng dồn ΣV², ΣI², ΣV·I, ΣV(trễ 90°)·I trên một khung và bù pha PHASECAL | dsp_frame | trạng thái nằm trong dsp_power_acc_t do bên gọi giữ |
 | nilm | `nilm_dec.h` | Decimator: 5 MeasFrame VALID liên tiếp → 1 mẫu 10 Hz (Q đã hiệu chỉnh theo tần số) | nilm_core (và test); bản Python: Decimator trong python/nilm_ref.py | trạng thái nằm trong nilm_dec_t do bên gọi giữ |
 | nilm | `nilm_det.h` | Phát hiện sự kiện bật/tắt: so trung vị 1 s trước QUÁ_ĐỘ với trung vị 1 s khi đã ổn định | nilm_core (và test); bản Python: Detector trong python/nilm_ref.py (FSM docs/00 B3.2) | trạng thái nằm trong nilm_det_t do bên gọi giữ |
+| nilm | `nilm_knn.h` | kNN (k = 3) trên z-score × 256 của (\|ΔP\|, \|ΔQ\|, \|Δh3\|), ngưỡng loại bỏ chung và theo lớp | nilm_core (và test); bản Python: Knn trong python/nilm_ref.py | nilm_knn_t do bên gọi giữ; phải fit lại mỗi khi tập học đổi (classify trả -1 nếu n lệch) |
+| nilm | `nilm_train.h` | Tập học NILM: ≤ 64 mẫu (\|ΔP\|, \|ΔQ\|, \|Δh3\| kiểu u16) của ≤ 8 lớp có tên; ảnh 612 B để lưu flash | nilm_knn, nilm_core; svc_nilm (lệnh CLI, nạp/lưu trang flash 62) | struct do bên gọi giữ (svc_nilm giữ sau mutex) |
 | devices | `dev_pzem.h` | Giao thức Modbus-RTU của PZEM-004T v3: tạo gói hỏi 10 thanh ghi, giải gói trả lời 25 B | svc_pzem (T_Pzem, mỗi PZEM_PERIOD_MS) | không có trạng thái |
 | devices | `dev_ssd1306.h` | OLED SSD1306 128×64 qua I2C (địa chỉ 0x3C): bộ đệm khung 1 KB trong RAM, vẽ chữ, gửi cả khung | svc_ui (T_UI, mỗi UI_PERIOD_MS) | bộ đệm khung của riêng T_UI; không gọi từ task khác |
 | services | `svc_calib.h` | Hằng số hiệu chuẩn đang dùng (bản trong RAM), nạp từ flash lúc khởi động | app_main_init (init, trước RTOS); T_Measure (get mỗi khung); T_Comm (get/set); T_Storage (get khi ghi) | s_cal (12 B) đọc/ghi trong vùng găng taskENTER_CRITICAL (sau khi RTOS chạy) |
@@ -516,6 +518,44 @@ Hàm public:
 - `void nilm_det_init(nilm_det_t *d);` — Xóa trạng thái: ỔN_ĐỊNH, chưa có lịch sử, before = after = 0
 - `bool nilm_det_push(nilm_det_t *d, const nilm_sample_t *s, nilm_event_t *ev);` — Nhận một mẫu 10 Hz; true khi vừa xác nhận một sự kiện (|ΔP| ≥ NILM_EV_MIN_DW hoặc |Δh3| ≥ NILM_EV_MIN_H3), lúc đó *ev hợp lệ
 - `bool nilm_det_level(const nilm_det_t *d, nilm_lvl_t *lvl);` — Trung vị (P, Q, h3) hiện tại; false khi đang QUÁ_ĐỘ hoặc chưa đủ 1 s lịch sử
+
+### `App/nilm/nilm_knn.h` — kNN (k = 3) trên z-score × 256 của (|ΔP|, |ΔQ|, |Δh3|), ngưỡng loại bỏ chung và theo lớp
+
+- **Lớp:** nilm
+- **Vào/Ra:** tập học (nilm_train_t) → mean, std, ngưỡng; đặc trưng → chỉ số lớp hoặc -1 (không xác định) + khoảng cách
+- **Gọi từ:** nilm_core (và test); bản Python: Knn trong python/nilm_ref.py
+- **Dùng chung:** nilm_knn_t do bên gọi giữ; phải fit lại mỗi khi tập học đổi (classify trả -1 nếu n lệch)
+- **Lỗi:** tập rỗng hoặc fit cũ → -1, best = 0; không tràn số với mọi đặc trưng 0…65535 (int64, xem nilm_knn.c)
+- **Hằng số:** NILM_KNN_K, NILM_Z_SCALE, NILM_REJECT_MULT, NILM_FEAT_MAX, NILM_CLASS_MAX (app_config.h)
+- **Cách thử:** test_nilm.c (nilm_knn_*), test_nilm_vectors.c (nilm_vec_knn: mean/std/ngưỡng khớp Python)
+
+Hàm public:
+
+- `void nilm_knn_feat(int32_t dp, int32_t dq, int32_t dh3, int32_t x[3]);` — Đặc trưng (|dp|, |dq|, |dh3|) kẹp trong 0…NILM_FEAT_MAX (như feat3 của Python)
+- `void nilm_knn_fit(nilm_knn_t *k, const nilm_train_t *t);` — Học từ tập t: mean, std, ngưỡng; tập rỗng → n = 0, ngưỡng NILM_REJECT_NONE
+- `void nilm_knn_z(const nilm_knn_t *k, const int32_t x[3], int32_t z[3]);` — z-score × 256 của x (x trong 0…NILM_FEAT_MAX)
+- `int64_t nilm_knn_dist(const int32_t za[3], const int32_t zb[3]);` — Bình phương khoảng cách giữa hai z (trọng số 1)
+- `int8_t nilm_knn_classify(const nilm_knn_t *k, const nilm_train_t *t, const int32_t x[3], int64_t *best);` — Lớp của x: chỉ số lớp hoặc -1 (không xác định); *best = khoảng cách tới láng giềng gần nhất. Tập rỗng hoặc k->n != t->n (chưa fit lại) → -1, *best = 0.
+
+### `App/nilm/nilm_train.h` — Tập học NILM: ≤ 64 mẫu (|ΔP|, |ΔQ|, |Δh3| kiểu u16) của ≤ 8 lớp có tên; ảnh 612 B để lưu flash
+
+- **Lớp:** nilm
+- **Vào/Ra:** tên lớp + đặc trưng → mẫu; bố cục byte khớp train_bytes của python/nilm_eval.py (little-endian, không đệm)
+- **Gọi từ:** nilm_knn, nilm_core; svc_nilm (lệnh CLI, nạp/lưu trang flash 62)
+- **Dùng chung:** struct do bên gọi giữ (svc_nilm giữ sau mutex)
+- **Lỗi:** nilm_train_add trả PARAM/RANGE/FULL và không đổi gì khi lỗi; nilm_train_valid kiểm bản đọc từ flash (E5)
+- **Hằng số:** NILM_TRAIN_MAX, NILM_CLASS_MAX, NILM_NAME_LEN, NILM_FEAT_MAX (app_config.h)
+- **Cách thử:** test_nilm.c (nilm_train_*), test_nilm_vectors.c (nilm_vec_knn); CRC so với python/tests/test_nilm_eval.py
+
+Hàm public:
+
+- `void nilm_train_clear(nilm_train_t *t);` — Xóa tập học: toàn 0 (0 mẫu, 0 lớp)
+- `bool nilm_train_name_ok(const char *name);` — Tên lớp hợp lệ: 1–11 ký tự [a-z0-9_]
+- `int8_t nilm_train_find(const nilm_train_t *t, const char *name);` — Chỉ số lớp có tên name; -1 nếu không có
+- `APP_MUST_CHECK app_err_t nilm_train_add(nilm_train_t *t, const char *name, const int32_t x[3]);` — Thêm một mẫu x = (|ΔP|, |ΔQ|, |Δh3|) cho lớp name (lớp mới nếu chưa có). APP_ERR_PARAM: tên sai luật; APP_ERR_RANGE: x ngoài 0…NILM_FEAT_MAX; APP_ERR_FULL: đã đủ 64 mẫu hoặc cần lớp thứ 9. Lỗi thì tập học giữ nguyên (không để lại lớp rỗng).
+- `bool nilm_train_valid(const nilm_train_t *t);` — Kiểm bản đọc từ flash: dải n, n_cls, byte dự trữ = 0, tên hợp lệ và không trùng, mỗi lớp ≥ 1 mẫu, cls < n_cls, phần chưa dùng toàn 0. Trang trắng (0xFF) hay ghi dở đều trả false.
+- `uint8_t nilm_train_count(const nilm_train_t *t, uint8_t cls);` — Số mẫu của lớp cls
+- `uint16_t nilm_train_crc(const nilm_train_t *t);` — CRC16-MODBUS của cả 612 B (so với crc của python/nilm_eval.py train_crc)
 
 ### `App/devices/dev_pzem.h` — Giao thức Modbus-RTU của PZEM-004T v3: tạo gói hỏi 10 thanh ghi, giải gói trả lời 25 B
 

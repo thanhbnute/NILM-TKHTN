@@ -10,8 +10,11 @@
 #include <string.h>
 
 #include "app_config.h"
+#include "app_err.h"
 #include "meas_frame.h"
 #include "nilm_dec.h"
+#include "nilm_knn.h"
+#include "nilm_train.h"
 #include "tcheck.h"
 
 #define VEC_FILE "nilm_vectors.txt"
@@ -207,4 +210,71 @@ TEST(nilm_vec_dec)
     printf("  decimator: %u khung, %u mẫu, %u lệch\n", n_f, n_d, bad);
     CHECK_EQ(bad, 0);
     CHECK(n_d > 2600U);
+}
+
+TEST(nilm_vec_knn)
+{
+    vec_t v;
+    CHECK(vec_open(&v));
+    if (v.fp == NULL) {
+        return;
+    }
+    nilm_train_t t;
+    nilm_knn_t k;
+    nilm_train_clear(&t);
+    nilm_knn_fit(&k, &t);
+    bool have_n = false;
+    uint32_t n_k = 0, n_r = 0, bad = 0;
+    int64_t x[VEC_MAXF];
+    while (vec_next(&v)) {
+        if (v.tag == 'k') {
+            long long a, b, c;
+            char name[16];
+            n_k++;
+            if (sscanf(v.line, "k %lld %lld %lld %15s", &a, &b, &c, name) != 4) {
+                printf("  dòng %u: mẫu học sai dạng\n", v.no);
+                bad++;
+                continue;
+            }
+            const int32_t f[3] = {(int32_t)a, (int32_t)b, (int32_t)c};
+            if (nilm_train_add(&t, name, f) != APP_OK) {
+                printf("  dòng %u: nilm_train_add(%s) lỗi\n", v.no, name);
+                bad++;
+            }
+        } else if (v.tag == 'n') {
+            nilm_knn_fit(&k, &t);
+            have_n = true;
+            const uint32_t n = vec_ints(&v, x, VEC_MAXF);
+            const int64_t g[10] = {k.mean[0], k.mean[1], k.mean[2], k.std[0], k.std[1], k.std[2], 1, 1, 1, k.reject};
+            CHECK_EQ(n, 10);
+            for (uint32_t i = 0; i < 10U && i < n; i++) {
+                if (g[i] != x[i]) {
+                    printf("  dòng %u: n[%u] C %lld, Python %lld\n", v.no, i, (long long)g[i], (long long)x[i]);
+                    bad++;
+                }
+            }
+        } else if (v.tag == 'r') {
+            char name[16];
+            long long val;
+            n_r++;
+            if (sscanf(v.line, "r %15s %lld", name, &val) != 2) {
+                bad++;
+                continue;
+            }
+            const int8_t c = nilm_train_find(&t, name);
+            if (c < 0 || k.reject_of[c] != (int64_t)val) {
+                printf("  dòng %u: reject_of %s: C %lld, Python %lld\n", v.no, name,
+                       c < 0 ? -1LL : (long long)k.reject_of[c], val);
+                bad++;
+            }
+        } else if (v.tag == 'g' || v.tag == 'b') {
+            break;
+        }
+    }
+    fclose(v.fp);
+    printf("  knn: %u mẫu học, %u lớp, %u ngưỡng lớp, %u lệch\n", n_k, t.n_cls, n_r, bad);
+    CHECK(have_n);
+    CHECK(n_k >= 5U);
+    CHECK_EQ(n_r, t.n_cls);
+    CHECK_EQ(bad, 0);
 }
