@@ -231,3 +231,20 @@ nhánh `nilm-kwh` tách từ `nilm-c` 2eb67b2. Task 11 (thử trên mạch) khô
 - **Bước 3, nhật ký:**
   - `kwh save`: `next` lên 4 ngay, `seq` lên sau khi ghi xong.
   - Lệnh `reset` (reset mềm) rồi đọc lại: `load=OK seq=4 next=4`, `wh=2` còn nguyên, giờ vẫn chạy (21:29:48). Đạt.
+- **Bước 3, giữ giờ khi mất hết nguồn:** rút 220 V, ST-Link và USB-UART khoảng 1 phút.
+  - Kết quả: `time` lệch ≤ 1 s so với PC, vẫn `rtc=RUN`, `load=OK`. Đạt.
+  - Ngay sau khi cắm lại:
+    - V nhảy 80–90 V, f lên 53–57 Hz, `vlf` lên 13, `st_urg` lên 7, `seq` lên 13;
+    - UART lẫn ký tự rác, `i2c_err` lên 8.
+  - Theo dõi 2 phút không ST-Link thì sạch: V 220,8–222,5 V, các bộ đếm đứng yên. Nhiều khả năng các lỗi trên là gai nhiễu lúc rút cắm dây.
+  - V đọc khoảng 214 V khi cắm ST-Link, 221–222 V khi không cắm. Chưa rõ do điện lưới hay do 3,3 V khác nhau; đối chiếu khi chạy FR5.
+- **FR7, tải khoảng 45 W, rút phích ở ổ tường 4 lần:**
+  - Lần 1: `seq` 13→14, `wh` 9→9. Đạt.
+  - Lần 2: `seq` 14→15, `wh` 10. Đạt.
+  - **Lần 3: không ghi khẩn**, `seq` và `next` vẫn 15 (ô 15 còn trống). Chưa rõ nguyên nhân, vì bộ đếm lỗi nằm trong RAM và mất khi khởi động lại.
+  - Lần 4: `seq` 15→17, `next` 15→1, `wh` 11→12, `st_err=0`. Ghi khẩn vào ô 15 rồi ghi bù (I1) chạy đúng. Đạt.
+- **Cần tìm nguyên nhân:**
+  - Ghi khẩn không chạy 1/4 lần. Có thể do chờ khóa NILM, hàng đợi đầy, hoặc không thấy mất áp. Cần thử thêm và có cách giữ lại bộ đếm lỗi qua lần khởi động.
+  - `i2c_err=2 oled_err=1` sau phần lớn các lần cấp điện, có lẽ OLED lên nguồn chậm hơn chip.
+  - NILM: `sac_laptop` đếm bật khoảng 1 lần mỗi 15–20 s (tới 70 lần) mà 0 Wh khi chạy tải khoảng 40 W. Phát hiện sự kiện báo nhầm. Không ảnh hưởng tổng kWh.
+- Còn lại: FR5 (cần PZEM), so OLED với bản vẽ, sang tháng (tùy chọn).
