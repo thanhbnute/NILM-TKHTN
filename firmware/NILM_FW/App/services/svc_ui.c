@@ -221,7 +221,7 @@ APP_NOINLINE static void tong_foot(const MeasFrame *m, const svc_energy_sum_t *s
     if (svc_nilm_view(&v) == APP_OK && learn_bar(&v)) {
         return;
     }
-    char b[LINE_MAX_CH + 1U];   /* tràn thì cắt đuôi, nhưng 3 mức dưới đây đủ cho tới ~1600 kWh (10 A × 1 tháng) */
+    char b[32];   /* dài nhất 4 + 7 + 4 + 13 = 28 ký tự (u32 Wh, u32 đồng), nên f.len luôn đúng độ dài thật */
     fmt_t f;
     for (uint8_t lv = 0; lv < 3U; lv++) {   /* mức 0: đủ; 1: kWh bỏ số lẻ; 2: thêm bỏ chữ d. Dừng khi ≤ 21 ký tự */
         fmt_init(&f, b, (uint16_t)sizeof b);
@@ -249,6 +249,10 @@ APP_NOINLINE static void tong_foot(const MeasFrame *m, const svc_energy_sum_t *s
         if (f.len <= LINE_MAX_CH) {
             break;
         }
+    }
+    if (f.len > LINE_MAX_CH) {   /* chỉ khi quá ~10.000 kWh: cắt còn 21 ký tự, dấu ~ báo đã cắt */
+        b[LINE_MAX_CH - 1U] = '~';
+        b[LINE_MAX_CH] = '\0';
     }
     text_col(0, 55, b);
 }
