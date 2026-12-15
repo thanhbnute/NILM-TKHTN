@@ -7,8 +7,8 @@ Quy tắc và cách đọc: `docs/04_QuyTac_Firmware.md`.
 
 ```
 size_report: Debug/NILM_FW.elf
-  Flash:  58796 / 61440 B (95.7 %), kết thúc 0x0800E5AC (vùng lưu trữ từ 0x0800F000)
-  RAM  :  19064 / 19456 B (98.0 %): .data 20, .bss 18012, ._user_heap_stack 1028
+  Flash:  60036 / 61440 B (97.7 %), kết thúc 0x0800EA84 (vùng lưu trữ từ 0x0800F000)
+  RAM  :  19072 / 19456 B (98.0 %): .data 20, .bss 18020, ._user_heap_stack 1028
 PASS
 ```
 
@@ -65,7 +65,7 @@ PASS
 | services | `svc_nilm.h` | Nhận dạng thiết bị: vòng lặp T_NILM (Decimator → Nilm), tập học, vòng sự kiện, ảnh chụp cho OLED | app_main (bind, init trước RTOS); T_NILM (svc_nilm_task); T_Comm (lệnh CLI, pop_event); T_UI (view); T_Storage (lock/train_locked/unlock khi ghi tập học); svc_energy (lock/unlock trong sum/dev/set_time/reset_month/pack; train_locked lúc init) | tập học, kNN, trạng thái Nilm, vòng sự kiện, số đếm và trạng thái svc_energy nằm sau 1 mutex (kế thừa ưu tiên, app_main tạo tĩnh). Mọi hàm (trừ bind, init, task) khóa tối đa NILM_LOCK_MS rồi mở. T_NILM giữ khóa mỗi khung (step + svc_energy_*_locked) và mỗi lần hết hạn chờ khung (svc_energy_tick_locked) |
 | services | `svc_pzem.h` | Vòng lặp T_Pzem: mỗi PZEM_PERIOD_MS hỏi PZEM-004T qua USART3, đổi ra MeasFrame (src PZEM) | T_Pzem (task); ngắt USART3 (qua bsp_uart, chỉ đặt cờ); T_Comm (enable, latest, stats); T_UI (latest) | s_latest + s_t_ms + s_ewh ghi/đọc trong taskENTER_CRITICAL; s_enabled, s_stats đọc không khóa |
 | services | `svc_storage.h` | Lưu hiệu chuẩn (trang 60/61 A/B), tập học NILM (trang 62), nhật ký kWh (trang 63); T_Storage | app_main_init (load_calib qua svc_calib_init, load_nilm qua svc_nilm_init, load_kwh qua svc_energy_init, trước RTOS); T_Comm (request_save_calib, request_save_nilm); T_NILM (request_save_kwh, qua svc_energy); T_Measure (request_urgent_kwh, khi mất điện); T_Storage (svc_storage_task) | q_storage (app_main tạo); s_seq, s_next_slot, s_stats.kwh_* chỉ T_Storage ghi sau khi RTOS chạy; s_stats đọc không khóa (từng trường ≤ 32 bit); bộ đệm 214 B dùng chung cho đọc/ghi tập học và kWh (trước RTOS: load_nilm, load_kwh; sau đó chỉ T_Storage). Ghi tập học giữ mutex NILM suốt lúc xóa + ghi (T_NILM bỏ vài khung); ghi kWh chỉ giữ mutex lúc đóng gói (≤ KWH_LOCK_MS) |
-| services | `svc_ui.h` | Vòng lặp T_UI: vẽ OLED mỗi UI_PERIOD_MS, nút Chọn đổi trang (TONG → THIET BI → CHAN DOAN → HE THONG) | T_UI (task); ngắt EXTI15_10 (qua bsp_io, chỉ đặt cờ); T_Comm (stats) | chỉ đọc số liệu service qua các hàm …_latest, …_stats, svc_nilm_view (khóa mutex NILM ≤ 50 ms); s_stats từng trường 32 bit đọc không khóa |
+| services | `svc_ui.h` | Vòng lặp T_UI: vẽ OLED mỗi UI_PERIOD_MS, nút Chọn đổi trang (TONG → THIET BI 1…n → Khac → CHAN DOAN → HE THONG → TONG) | T_UI (task); ngắt EXTI15_10 (qua bsp_io, chỉ đặt cờ); T_Comm (stats) | chỉ đọc số liệu service qua các hàm …_latest, …_stats, svc_nilm_view/class, svc_energy_sum/dev (khóa mutex NILM ≤ 50 ms); s_stats từng trường 32 bit đọc không khóa |
 | app | `app_main.h` | Điểm nối duy nhất giữa code CubeMX (Core/) và code nhóm (App/) | main.c (USER CODE 2, Error_Handler_Debug), freertos.c (RTOS_THREADS, StartDefaultTask, USER CODE 4/5), FreeRTOSConfig.h (configASSERT, USER CODE 1 — khai báo lại nguyên mẫu, xem ghi chú dưới) | không |
 | app | `app_supervisor.h` | Vòng lặp T_Super: kiểm nhịp sống các task, nạp watchdog, nháy LED | T_Super (task, ưu tiên cao nhất trong các task App/) | alive (bit theo mã task, ghi nguyên tử); s_seen chỉ T_Super dùng |
 
@@ -927,13 +927,13 @@ Hàm public:
 - `void svc_storage_stats(svc_storage_stats_t *st);` — Chép bộ đếm
 - `void svc_storage_task(void *arg);` — Thân task T_Storage
 
-### `App/services/svc_ui.h` — Vòng lặp T_UI: vẽ OLED mỗi UI_PERIOD_MS, nút Chọn đổi trang (TONG → THIET BI → CHAN DOAN → HE THONG)
+### `App/services/svc_ui.h` — Vòng lặp T_UI: vẽ OLED mỗi UI_PERIOD_MS, nút Chọn đổi trang (TONG → THIET BI 1…n → Khac → CHAN DOAN → HE THONG → TONG)
 
 - **Lớp:** services
-- **Vào/Ra:** vào MeasFrame (svc_meas, svc_pzem), ảnh chụp thiết bị đang chạy và sự kiện gần nhất (svc_nilm_view), bộ đếm các service, cờ nút (ngắt EXTI qua bsp_io); ra khung hình 1 KB gửi qua dev_ssd1306. Chữ trên màn không dấu (font ASCII)
+- **Vào/Ra:** vào MeasFrame (svc_meas, svc_pzem), ảnh chụp sự kiện gần nhất và lượt học (svc_nilm_view), tên lớp (svc_nilm_class), kWh và tiền (svc_energy_sum, svc_energy_dev), bộ đếm các service, cờ nút Chọn (ngắt EXTI qua bsp_io; Chọn đi hết vòng TONG → thiết bị 0…n−1 → Khac → CHAN DOAN → HE THONG, n = 0 thì chỉ "CHUA HOC"; không còn thao tác giữ nút để về TONG); ra khung hình 1 KB gửi qua dev_ssd1306. Chữ trên màn không dấu (font ASCII)
 - **Gọi từ:** T_UI (task); ngắt EXTI15_10 (qua bsp_io, chỉ đặt cờ); T_Comm (stats)
-- **Dùng chung:** chỉ đọc số liệu service qua các hàm …_latest, …_stats, svc_nilm_view (khóa mutex NILM ≤ 50 ms); s_stats từng trường 32 bit đọc không khóa
-- **Lỗi:** OLED không trả lời → oled_errors++, máy vẫn đo; thử gỡ kẹt bus và khởi tạo lại mỗi UI_OLED_RETRY_MS. Dòng cuối trang TONG đổi thành thanh cảnh báo đảo màu: LOI ADC, MAT AP, CHAM BIEN ADC, CAL MAC DINH, MAT PZEM (theo thứ tự ưu tiên). Trang THIET BI không lấy được khóa NILM → "BAN"
+- **Dùng chung:** chỉ đọc số liệu service qua các hàm …_latest, …_stats, svc_nilm_view/class, svc_energy_sum/dev (khóa mutex NILM ≤ 50 ms); s_stats từng trường 32 bit đọc không khóa
+- **Lỗi:** OLED không trả lời → oled_errors++, máy vẫn đo; thử gỡ kẹt bus và khởi tạo lại mỗi UI_OLED_RETRY_MS. Dòng cuối trang TONG đổi thành thanh cảnh báo đảo màu: LOI ADC, MAT AP, CHAM BIEN ADC, CAL MAC DINH, MAT PZEM (theo thứ tự ưu tiên). Trang THIET BI không lấy được khóa NILM → "THIET BI BAN"; trang TONG khi đó coi như chưa có giờ, chưa có giá
 - **Hằng số:** UI_PERIOD_MS, UI_OLED_RETRY_MS, UI_BTN_DEBOUNCE_MS, PZEM_STALE_MS
 - **Cách thử:** nhìn OLED; rút dây OLED khi đang chạy rồi cắm lại (≤ 5 s phải hiện lại); bấm Chọn đổi trang
 

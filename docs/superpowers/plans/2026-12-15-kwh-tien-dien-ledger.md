@@ -83,3 +83,9 @@ nhánh `nilm-kwh` tách từ `nilm-c` 2eb67b2. Task 11 (thử trên mạch) khô
 - Ruling: `stat` thường ~300 ký tự (+~12 so với trước), vẫn dưới OUT_CAP 400; trường hợp mọi bộ đếm 10 chữ số vẫn bị cắt "~" như cũ — nếu sai: mất đuôi `stat` khi bộ đếm cực lớn.
 - Ruling: hai file Python giữ CRLF (index đã CRLF) — tránh diff toàn file — nếu sai: không có.
 - Ghi chú Task 8: Release trước font con vượt C4 168 B (61.608); sau T8a còn 58.796 B, thừa 2.644 B flash, 392 B RAM cho Task 9.
+- Task 9: complete (OLED TONG, THIET BI/Khac dùng chung dev_page, CHUA HOC, "THIET BI  BAN", CHAN DOAN y 46 f/Q, HE THONG thêm hàng RTC/Flash, Chọn đi hết vòng; build Debug + Release BUILD OK, check_rules và C2 0 vi phạm, host_test ALL PASS, python 85 OK, tools/tests 92 OK; Debug flash 60.036 / RAM 19.072; Release flash 60.036)
+- Ruling: nút trạng thái vẽ " BAT " (đảo màu, ô 32 px từ cột 16) thay cho "[BAT]", "TAT" thường ở cột 17 — bản vẽ 02 chỉ có "BAT" đảo màu không ngoặc — nếu sai: đổi chuỗi 1 dòng.
+- Ruling: dòng y 55 TONG thu gọn theo 3 mức khi quá 21 ký tự (đủ → kWh bỏ số lẻ → bỏ chữ d), buffer 22 B cắt đuôi nếu vẫn dài — từ ~360 kWh tiền ≥ 1.000.000 đ nên "T12 400.0kWh 1.000.000d" (23) không vừa — nếu sai: quá ~10.000 kWh/tháng (không đạt được với 10 A) bị cắt cuối.
+- Ruling: dòng Tien bỏ khoảng trắng trước "(", rồi bỏ cả phần "(x%)" khi hết chỗ trong 21 ký tự — tiền ≥ ~100.000 đ làm "Tien 123.456d (12.3%)" dài 22 — nếu sai: mất % ở thiết bị tiêu thụ nhiều.
+- Ruling: svc_energy_sum quá hạn ở TONG/HE THONG coi như số 0 (không giờ, không giá, rtc "?"), không giữ bản cũ — thêm bản sao tĩnh tốn ~44 B RAM, chỉ còn 384 B — nếu sai: trang TONG nháy "UP …/T-- 0.0kWh gia?" 1 khung khi khóa kẹt.
+- Ruling: trang THIET BI khi n = 0 hoặc khóa quá hạn vẫn vẽ dòng y 55 (sự kiện / thanh đang học) — để thấy "HOC <tên>" lúc học lớp đầu tiên — nếu sai: không có.
