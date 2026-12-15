@@ -99,7 +99,7 @@ Theo L03 slide 89–90, yêu cầu chia thành hai loại:
 | FR1 | Đo Vrms, Irms, P, Q, PF, f của tổng tải. Hiển thị cập nhật mỗi 1 s | Bắt buộc | So với PZEM |
 | FR2 | Phát hiện sự kiện bật/tắt của thiết bị ≥ 20 W | Bắt buộc | Bật/tắt có ghi chép, đếm tỉ lệ phát hiện |
 | FR3 | Nhận dạng thiết bị đã học bằng kNN. Báo "không xác định" khi không khớp | Bắt buộc | Bộ thử 5 thiết bị, ≥ 20 sự kiện |
-| FR4 | Chế độ học: bấm Học, bật thiết bị, chọn tên từ danh sách có sẵn bằng nút Chọn, rồi lưu | Bắt buộc | Học thêm 1 thiết bị mới ngay trên máy |
+| FR4 | Chế độ học: bấm Học, bật thiết bị, chọn tên từ danh sách có sẵn bằng nút Chọn, rồi lưu | Bắt buộc | Học thêm 1 thiết bị mới ngay trên máy. Đã làm 15/12/2026 (v1.2): xem bảng nút ở B3.2 |
 | FR5 | Cộng kWh cho từng thiết bị và phần "khác". Tính tiền theo biểu giá 5 bậc, chia tiền theo tỉ lệ điện năng | Bắt buộc | So tổng kWh với bộ đếm năng lượng của PZEM |
 | FR6 | Màn hình có 3 trang: trang tổng; trang danh sách thiết bị (trạng thái, P, kWh, tiền); trang học | Bắt buộc | Kiểm tra giao diện |
 | FR7 | Lưu điện năng và dữ liệu học vào flash, giữ được khi mất điện. RTC giữ giờ bằng pin CR2032 | Bắt buộc | Rút điện, cắm lại, đối chiếu |
@@ -192,6 +192,18 @@ Cập nhật 14/12/2026 theo dữ liệu thật: thêm điều kiện h3 vì s�
 | THIẾT BỊ (danh sách) | Nhấn ngắn: thiết bị kế. Nhấn giữ: về TỔNG | Nhấn ngắn: vào HỌC | |
 | HỌC: chờ sự kiện | | Nhấn giữ: hủy | Bật thiết bị, chờ hiện ΔP và ΔQ |
 | HỌC: chọn tên | Nhấn ngắn: tên kế. Nhấn giữ: lưu | Nhấn giữ: hủy | Có ~12 tên sẵn: Ấm đun, Quạt, Đèn, Sạc laptop, Nồi cơm, … |
+
+Thao tác nút đã làm ở firmware v1.2 (15/12/2026; thay các dòng HỌC ở bảng trên, bảng trên là thiết kế ban đầu):
+
+| Thao tác | Kết quả |
+|---|---|
+| Bấm nhanh Chọn | Đổi trang |
+| Bấm nhanh Học | Vào học: màn CHỌN TÊN (10 tên có sẵn và `tb<n>`; Chọn = tên kế, Học = chốt; 30 s không bấm thì về màn thường), rồi màn LẤY MẪU (Học = thêm 1 mẫu, Chọn = xong, lưu) |
+| Giữ Chọn 5 s | Xóa kWh, bắt đầu kỳ mới. OLED hiện thanh đếm ngược "GIU <s>s: XOA kWh" |
+| Giữ cả Học và Chọn 5 s | Xóa tập học và lưu. OLED hiện "GIU <s>s: XOA HOC" |
+
+Giới hạn khi học trên máy: tối đa 6 thiết bị × 10 mẫu. Đã đủ 6 thiết bị thì tên mới bị từ chối ("DA DU 6 TB"), tên đã có
+vẫn học thêm được. Đường nạp từ PC (`nilm add`, `nilm_eval.py upload`) giữ giới hạn cũ 8 lớp, 64 mẫu.
 
 ### B3.3 Mô hình tiến trình đồng thời (L10)
 
@@ -513,7 +525,8 @@ Mô hình tham chiếu chạy được là `python/nilm_ref.py` (chỉ số nguy
      - `score` chấm theo kịch bản.
    - Dung lượng: flash 55.872 / 61.440 B, RAM 18.896 / 19.456 B. Giới hạn C4 đã nâng ngày 14/12/2026; Debug dịch
      bằng `-Os -g3`.
-   - Chưa làm: mục 7–8 (kWh, tiền điện theo thiết bị), học bằng nút trên mạch. Chưa thử trên mạch thật (Mốc 2).
+   - Học bằng nút và xóa bằng nút: đã làm 15/12/2026 (v1.2), xem B3.2 và `docs/superpowers/specs/2026-12-15-hoc-bang-nut-design.md`.
+   - Chưa làm: mục 7–8 (kWh, tiền điện theo thiết bị) ở bản C này (kWh đã có từ v1.1). Chưa thử trên mạch thật (Mốc 2).
 
 ---
 

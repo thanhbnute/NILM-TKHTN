@@ -28,7 +28,7 @@ firmware/NILM_FW/
 ├─ App/
 │  ├─ app.cmake           danh sách nguồn App/ và cờ biên dịch chặt (G1)
 │  ├─ config/             app_config.h (hằng số), app_tasks.h (bảng task)
-│  ├─ common/             mã lỗi, assert, MeasFrame, CRC, định dạng số, khung UART, bản ghi flash
+│  ├─ common/             mã lỗi, assert, MeasFrame, CRC, định dạng số, khung UART, bản ghi flash, ui_btn (nhận dạng thao tác nút)
 │  ├─ bsp/                lớp duy nhất gọi HAL: ADC, UART, I2C, flash, nút/LED, chó canh, lỗi nặng
 │  ├─ dsp/                xử lý số nguyên thuần: offset, công suất, tần số, Goertzel, hiệu chuẩn
 │  ├─ nilm/               (v2) phát hiện sự kiện, kNN
@@ -106,6 +106,8 @@ Quy ước chú thích:
 - Chú thích trong `App/` viết tiếng Việt có dấu (UTF-8). Chữ hiện trên OLED không dấu, vì font chỉ có ASCII.
   Font 11x18 chỉ còn 14 ký tự `" -.0123456789W"` (cắt ngày 15/12/2026 vì hết flash, `App/devices/dev_font11.c`), chỉ dùng
   cho dòng công suất. Không vẽ chữ khác bằng 11x18: ký tự ngoài tập này hiện ô trống.
+  Font 7x10 cũng chỉ còn 44 ký tự `" 0-9 A C H K O U _ a-z"` (cắt ngày 16/12/2026 vì hết flash, `App/devices/dev_font7.c`), chỉ dùng
+  cho tên thiết bị, "Khac" và "CHUA HOC". Chữ khác dùng 6x8.
 - File CubeMX sinh ra chỉ chứa ký tự ASCII.
 
 ## 4. 34 quy tắc
