@@ -97,6 +97,8 @@ Giao diện gồm OLED và 2 nút.
 - Công cụ: STM32CubeIDE for VS Code, STM32CubeMX 6.19, toolchain CMake.
 - Thư viện:
   - HAL/LL của ST, FreeRTOS (CMSIS-RTOS v2), driver SSD1306 nhẹ (stm32-ssd1306).
+  - Font 11x18 đã cắt còn 14 ký tự `" -.0123456789W"` (15/12/2026, hết flash), chỉ dùng cho dòng công suất OLED.
+    Chữ khác vẽ bằng 11x18 sẽ hiện ô trống: dùng 6x8 hoặc 7x10.
   - Driver Modbus-RTU cho PZEM tự viết. DSP và NILM tự viết.
 - Lấy mẫu:
   - TIM3 TRGO 3.200 Hz kích ADC1+ADC2 ở chế độ dual simultaneous.
@@ -118,6 +120,10 @@ Giao diện gồm OLED và 2 nút.
 
 - Lưu dữ liệu:
   - Dùng flash nội, 4 trang cuối × 1 KB, ghi xoay vòng.
+  - kWh theo thiết bị ở trang 63 (0x0800FC00): 16 ô × 64 B (8 B đầu + 54 B dữ liệu + 2 B CRC), ô cuối dành cho ghi khẩn.
+    Ghi 10 phút một lần, tuổi thọ khoảng 2,85 năm. Giá điện là các hằng số `TARIFF_*` trong `App/config/app_config.h`
+    (5 bậc, VAT 8 %).
+  - Đặt giờ RTC từ PC: `py -3.11 -I python/nilm_uart.py -p COMx time` (đọc lại để kiểm, thoát 0 hoặc 1).
   - Khi phát hiện mất sóng áp, ghi khẩn vào ô đã xóa sẵn (bản ghi ≤ 64 byte, khoảng 2 ms).
   - Tụ 2200 µF giữ nguồn được ≥ 44 ms trong trường hợp xấu nhất.
 

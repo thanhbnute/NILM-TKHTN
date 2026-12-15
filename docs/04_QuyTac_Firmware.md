@@ -104,6 +104,8 @@ Mỗi `.h` mở đầu bằng khối sau. Ghi "không" khi một trường khôn
 Quy ước chú thích:
 
 - Chú thích trong `App/` viết tiếng Việt có dấu (UTF-8). Chữ hiện trên OLED không dấu, vì font chỉ có ASCII.
+  Font 11x18 chỉ còn 14 ký tự `" -.0123456789W"` (cắt ngày 15/12/2026 vì hết flash, `App/devices/dev_font11.c`), chỉ dùng
+  cho dòng công suất. Không vẽ chữ khác bằng 11x18: ký tự ngoài tập này hiện ô trống.
 - File CubeMX sinh ra chỉ chứa ký tự ASCII.
 
 ## 4. 34 quy tắc
@@ -168,10 +170,10 @@ Cột "Kiểm" cho biết cách kiểm:
 |---|---|---|---|
 | F1 | ADC kép: hiệu chuẩn khi ADC đang tắt; ADC2 dùng kích bằng phần mềm; lấy mẫu 71,5 chu kỳ; xung ADC 12 MHz. Lệnh `reg` in thanh ghi để đối chiếu | `HAL_ADCEx_MultiModeStart_DMA` báo lỗi nếu ADC2 không kích bằng phần mềm (đã đọc mã HAL 1.1.10) | Thử |
 | F2 | DMA vòng: chỉ đọc nửa bộ đệm vừa đầy; đếm khung mất bằng số thứ tự | Đọc nhầm nửa đang ghi sẽ trộn hai khung | Thử |
-| F3 | Xóa một trang flash làm CPU dừng 20–40 ms. Chỉ T_Storage được xóa, và phải bù năng lượng cho khoảng dừng đó. `bsp_flash` chỉ ghi vào 4 trang cuối | Ghi nhầm vùng chương trình làm hỏng firmware | Máy (chỉ `bsp_flash.c` dùng HAL_FLASH; chỉ `svc_storage` gọi bsp_flash) + Thử |
+| F3 (đã làm 15/12) | Xóa một trang flash làm CPU dừng 20–40 ms. Chỉ T_Storage được xóa, và phải bù năng lượng cho khoảng dừng đó. `bsp_flash` chỉ ghi vào 4 trang cuối | Ghi nhầm vùng chương trình làm hỏng firmware | Máy (chỉ `bsp_flash.c` dùng HAL_FLASH; chỉ `svc_storage` gọi bsp_flash) + Thử |
 | F4 | Lệnh I2C có thời hạn. Gỡ kẹt bus khi cờ BUSY bị treo (errata ES096 của STM32F103) | Không có OLED hoặc OLED lỗi thì máy vẫn phải đo | Thử |
 | F5 | `.ioc` khớp bảng chân trong CLAUDE.md. HAL timebase là TIM4, để SysTick cho FreeRTOS | Sai chân thì mạch in đã ủi không dùng được | Máy |
-| F6 | (v2) RTC dùng bộ đếm 32 bit làm số giây, không dùng hàm ngày tháng của HAL F1 | HAL F1 giữ ngày trong RAM nên mất ngày khi reset | Thử |
+| F6 (đã làm 15/12, `bsp_rtc`) | RTC dùng bộ đếm 32 bit làm số giây, không dùng hàm ngày tháng của HAL F1 | HAL F1 giữ ngày trong RAM nên mất ngày khi reset | Thử |
 
 ### G. Công cụ và quy trình
 
@@ -231,15 +233,21 @@ Các kênh:
 - Hàng đợi qStream (MeasFrame) → T_Comm.
 - Hàng đợi qMeas (MeasFrame, 4 khung) → T_NILM. T_Measure gửi mọi khung, không chờ; đầy thì bỏ khung, đếm ở
   `nilm_drop` của lệnh "stat".
-- Mutex NILM (kế thừa ưu tiên, tạo tĩnh trong app_main): giữ tập học, kNN, trạng thái Nilm và vòng sự kiện.
-  T_Comm (lệnh CLI), T_UI và T_Storage chỉ đụng tới chúng qua các hàm `svc_nilm_*`, mỗi hàm khóa tối đa 50 ms.
+- Mutex NILM (kế thừa ưu tiên, tạo tĩnh trong app_main): giữ tập học, kNN, trạng thái Nilm, vòng sự kiện và trạng
+  thái điện năng của `svc_energy` (kWh, tiền, kỳ, giờ chờ đặt).
+  T_Comm (lệnh CLI), T_UI và T_Storage chỉ đụng tới chúng qua các hàm `svc_nilm_*` và `svc_energy_*`
+  (đọc bằng `svc_energy_sum`, `svc_energy_dev`), mỗi hàm khóa tối đa 50 ms.
+- RTC: sau khởi động chỉ T_NILM đụng (qua `svc_energy_tick_locked`, mỗi nhịp 1 s). Lệnh `time` chỉ gửi giờ
+  chờ đặt cho T_NILM, không ghi RTC trực tiếp. `bsp_rtc_init` không chờ LSE, trạng thái `rtc=OFF|START|RUN|FAIL`.
 - Vòng sự kiện NILM (4 × `proto_nilm_ev_t`, trong svc_nilm) → T_Comm qua `svc_nilm_pop_event()`.
 - Ảnh chụp thiết bị đang chạy → T_UI qua `svc_nilm_view()`.
 - Hằng số hiệu chuẩn: chép trong vùng tới hạn qua `svc_calib_get()`.
-- Hàng đợi yêu cầu lưu → T_Storage.
+- Hàng đợi yêu cầu lưu → T_Storage. Ngoài hiệu chuẩn và tập học còn có `REQ_KWH` (ghi 10 phút một lần, bỏ qua khi
+  CRC payload không đổi) và `REQ_KWH_URGENT` (ghi khẩn khi `dsp_vloss` báo mất sóng áp, do `svc_meas` gửi, ghi vào ô
+  cuối đã xóa sẵn của trang 63).
 - Cờ nút bấm → T_UI.
 - Báo sống (`alive_beat`) → T_Super.
-- v2 còn thiếu: lưu kWh theo thiết bị (T_Storage 10 phút, ghi khẩn khi mất điện).
+- Lưu kWh theo thiết bị (T_Storage 10 phút, ghi khẩn khi mất điện): đã làm 15/12/2026 (v1.1).
 
 ## 7. Build và kiểm tra
 

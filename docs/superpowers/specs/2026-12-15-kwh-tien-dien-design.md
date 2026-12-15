@@ -3,6 +3,7 @@
 - Ngày: 15/12/2026. Làm trên nhánh mới `nilm-kwh`, tách từ `nilm-c` (commit 2eb67b2).
 - Duyệt hướng: người dùng trả lời "tiếp tục thôi" cho bản tóm tắt thiết kế (15/12/2026). Tài liệu này ghi lại bản tóm
   tắt đó và các chi tiết người dựng cần.
+- Cập nhật 15/12/2026: đã làm, xem sổ (docs/superpowers/plans/2026-12-15-kwh-tien-dien-ledger.md).
 - Đặc tả gốc: docs/00 FR5, FR6, FR7, NFR12, B4.4 mục 7–8, B5.3; docs/04 quy tắc F3, F6.
 
 ## 1. Mục đích
