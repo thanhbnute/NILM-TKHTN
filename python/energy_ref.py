@@ -525,7 +525,7 @@ def _calendar_cases(out: list[str], rng: random.Random) -> None:
     def sec_of(*a: int) -> int:
         return int((datetime(*a, tzinfo=timezone.utc) - epoch).total_seconds())
 
-    secs = [0, 850_638_605, sec_of(2028, 2, 29), sec_of(2028, 2, 29, 23, 59, 59), sec_of(2028, 3, 1),
+    secs = [0, 820_540_800, 850_638_605, sec_of(2028, 2, 29), sec_of(2028, 2, 29, 23, 59, 59), sec_of(2028, 3, 1),
             sec_of(2026, 12, 31, 23, 59, 59), sec_of(2027, 1, 1), sec_of(2099, 12, 31, 23, 59, 59)]
     secs += [rng.randint(0, 3_155_759_999) for _ in range(1000)]
     for s in secs:
