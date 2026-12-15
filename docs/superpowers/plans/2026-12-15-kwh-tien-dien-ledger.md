@@ -46,3 +46,6 @@ nhánh `nilm-kwh` tách từ `nilm-c` 2eb67b2. Task 11 (thử trên mạch) khô
 - Ruling 3: "mức" của mục đang chạy (Python `runs[(cls, mức)]`) = `nilm_run_t.p_dW` (int32) trong C; test dựng `nilm_run_t` với `cls` và `p_dW`, các trường khác 0 — đây là trường bám mức của nilm_core — nếu sai: phần chia P của thiết bị sai, nhưng test khớp từng bit vẫn bắt được lệch giữa C và Python.
 - Ruling 4: tên trong file vector ≤ 11 ký tự [a-z0-9_], vì `NILM_NAME_LEN` 12 gồm '\0' — đúng luật của tập học — nếu sai: không có.
 - Ruling 5: mô hình: viết = Sonnet cho T1–T4, T7–T10, Opus cho T5, T6; rà = Sonnet, riêng T5, T6 dùng Opus; rà cuối toàn nhánh dùng Fable — T5 không có test trên PC, T6 nhiều file và có khóa/flash — nếu sai: tốn thêm lượt sửa.
+- Task 1: complete (python/energy_ref.py: Acc/split/Energy/Tariff + write_vectors, 24.012 dòng vector xác định, 427 dòng x, 1.008 dòng d; tests: Ran 83 … OK)
+- Ruling 6: khung ngẫu nhiên có thêm 1 % khung VALID|STALE (kế hoạch chỉ nói 2 % không VALID) — để vector phủ nhánh STALE trong chuỗi dài — nếu sai: không có, C xử lý cùng một điều kiện.
+- Ruling 7: dòng `n` không tên viết trần `n` (không có tên nào), `p`/`v` ghi 54 số thập phân (byte) rồi cờ — đúng quy ước "mọi dòng toàn số nguyên" — nếu sai: sửa bộ đọc ở test C, Python giữ nguyên.
