@@ -1,7 +1,7 @@
 /* nv_record.h — Bản ghi flash có kiểm tra: magic 0x4E56 u16 | type u8 | len u8 | seq u32 | payload (đệm chẵn) | crc16
  * Lớp      : common
  * Vào/Ra   : payload ↔ bản ghi nhị phân little-endian; CRC16-MODBUS tính từ magic tới hết phần đệm
- * Gọi từ   : svc_storage (hiệu chuẩn bản A/B ở trang 60/61, tập học NILM ở trang 62), về sau T_Storage (kWh, v2)
+ * Gọi từ   : svc_storage (hiệu chuẩn bản A/B ở trang 60/61, tập học NILM ở trang 62, nhật ký kWh NV_TYPE_KWH ở trang 63)
  * Dùng chung: không có trạng thái tĩnh
  * Lỗi      : toàn 0xFF → APP_ERR_EMPTY; sai magic hoặc CRC → APP_ERR_CRC;
  *            sai kiểu, sai độ dài, chỗ chứa thiếu → APP_ERR_PARAM

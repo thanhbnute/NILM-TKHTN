@@ -12,6 +12,9 @@
  *            vài khung); ghi kWh chỉ giữ mutex lúc đóng gói (≤ KWH_LOCK_MS)
  * Lỗi      : hàng đợi đầy → APP_ERR_FULL; xóa/ghi/kiểm lại hỏng → s_stats.errors++, giữ trang cũ còn tốt.
  *            kWh: ghi khẩn khi hết ô trắng, hoặc đóng gói quá hạn khóa → errors++; ô ghi hỏng vẫn tính là đã dùng.
+ *            Trang 63 chỉ xóa khi điện lưới ổn định (svc_meas_mains_ok), không xóa lúc vừa khởi động; chưa ổn định thì
+ *            hoãn (không đếm lỗi). REQ_KWH và ghi bù khi ô cuối đã dùng (kwh_next = KWH_SLOTS) hoãn hoặc hỏng thì thử
+ *            lại mỗi vòng (≤ 500 ms) tới khi xong; ghi 10 phút thì đợi kỳ sau.
  *            Xóa 1 trang dừng CPU 20–40 ms (F3): T_Measure mất 1–2 khung, đếm ở "ovr"; nilm_energy tự bù theo t_ms
  * Hằng số  : NV_CAL_A_ADDR, NV_CAL_B_ADDR, NV_NILM_ADDR, NV_KWH_ADDR, NV_TYPE_CALIB, NV_TYPE_NILM0..2, NV_TYPE_KWH,
  *            NILM_TRAIN_CHUNK, NILM_SAVE_LOCK_MS, KWH_REC_LEN, KWH_SLOTS, KWH_LOCK_MS, STORAGE_PERIOD_MS,
@@ -19,7 +22,8 @@
  * Cách thử : "cal set …" → "cal save" → reset → "cal"; "nilm save" → reset → "nilm" (crc, load=OK);
  *            "stat" xem st_save/st_err. Trang 62 chỉ 1 bản: mất điện lúc ghi thì lần khởi động sau load=CRC,
  *            tập học rỗng, nạp lại từ PC (python/nilm_eval.py upload). kWh: "kwh save" → reset → "kwh" (seq, load=OK);
- *            rút phích khi đang có tải → cắm lại, seq tăng 1 (Task 11); vòng ô trang 63 thử trên PC (nv_log_*) */
+ *            rút phích khi đang có tải → cắm lại, seq tăng ≥ 1 (Task 11); vòng ô trang 63 và quyết định ghi bù thử trên
+ *            PC (nv_log_*) */
 #ifndef SVC_STORAGE_H
 #define SVC_STORAGE_H
 
@@ -34,7 +38,7 @@
 
 #define SVC_STORAGE_REQ_CALIB      1U   /* yêu cầu ghi hiệu chuẩn đang dùng */
 #define SVC_STORAGE_REQ_NILM       2U   /* yêu cầu ghi tập học NILM đang dùng */
-#define SVC_STORAGE_REQ_KWH        3U   /* ghi ngay, luôn ghi: sang kỳ, gắn lại, kwh save/reset */
+#define SVC_STORAGE_REQ_KWH        3U   /* ghi bắt buộc: sang kỳ, gắn lại, kwh save/reset; thử lại tới khi xong */
 #define SVC_STORAGE_REQ_KWH_URGENT 4U   /* mất điện: ô trắng, không xóa trang */
 
 typedef struct {
@@ -67,7 +71,8 @@ APP_MUST_CHECK app_err_t svc_storage_request_save_nilm(void);
  * APP_ERR_CRC nếu không có ô hợp lệ (CRC, kiểu hoặc dải sai). Luôn đặt ô ghi kế tiếp. */
 APP_MUST_CHECK app_err_t svc_storage_load_kwh(uint8_t payload[NILM_ENERGY_REC_LEN]);
 
-/* Xếp yêu cầu ghi kWh ngay (luôn ghi, kể cả khi giống bản cuối); không chờ. APP_ERR_FULL nếu hàng đợi đầy. */
+/* Xếp yêu cầu ghi kWh bắt buộc (luôn ghi, kể cả khi giống bản cuối; phải xóa trang mà điện lưới chưa ổn định thì
+ * T_Storage hoãn và thử lại mỗi vòng); không chờ. APP_ERR_FULL nếu hàng đợi đầy. */
 APP_MUST_CHECK app_err_t svc_storage_request_save_kwh(void);
 
 /* Xếp yêu cầu ghi khẩn kWh (mất điện): ghi vào ô trắng, không xóa trang; không chờ. APP_ERR_FULL nếu hàng đợi đầy. */

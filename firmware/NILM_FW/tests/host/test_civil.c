@@ -148,11 +148,12 @@ TEST(nv_log_scan_blank_hole_and_full)
     scan(bad, seq, (uint8_t)N, (uint8_t)N);
 }
 
-static void plan_case(uint8_t next, bool urgent, app_err_t want_err, bool want_erase, uint8_t want_slot)
+static void plan_case(uint8_t next, bool urgent, bool mains_ok, app_err_t want_err, bool want_erase,
+                      uint8_t want_slot)
 {
     bool erase = !want_erase;
     uint8_t slot = 99;
-    CHECK_EQ(nv_log_plan(next, (uint8_t)N, urgent, &erase, &slot), want_err);
+    CHECK_EQ(nv_log_plan(next, (uint8_t)N, urgent, mains_ok, &erase, &slot), want_err);
     if (want_err == APP_OK) {
         CHECK_EQ(erase, want_erase);
         CHECK_EQ(slot, want_slot);
@@ -161,16 +162,99 @@ static void plan_case(uint8_t next, bool urgent, app_err_t want_err, bool want_e
 
 TEST(nv_log_plan_normal_erases_at_last_slot)
 {
-    plan_case(0, false, APP_OK, false, 0);
-    plan_case(14, false, APP_OK, false, 14);
-    plan_case(15, false, APP_OK, true, 0);
-    plan_case(16, false, APP_OK, true, 0);
+    plan_case(0, false, true, APP_OK, false, 0);
+    plan_case(14, false, true, APP_OK, false, 14);
+    plan_case(15, false, true, APP_OK, true, 0);
+    plan_case(16, false, true, APP_OK, true, 0);
 }
 
 TEST(nv_log_plan_urgent_never_erases)
 {
-    plan_case(15, true, APP_OK, false, 15);
-    plan_case(16, true, APP_ERR_FULL, false, 0);
+    plan_case(15, true, true, APP_OK, false, 15);
+    plan_case(16, true, true, APP_ERR_FULL, false, 0);
+    plan_case(15, true, false, APP_OK, false, 15);      /* khẩn không xét điện lưới (vừa mất điện) */
+    plan_case(16, true, false, APP_ERR_FULL, false, 0);
+}
+
+TEST(nv_log_plan_erase_waits_for_mains)
+{
+    plan_case(15, false, false, APP_ERR_BUSY, false, 0);   /* phải xóa mà điện chưa ổn định: hoãn */
+    plan_case(16, false, false, APP_ERR_BUSY, false, 0);
+    plan_case(0, false, false, APP_OK, false, 0);          /* không phải xóa: ghi luôn */
+    plan_case(14, false, false, APP_OK, false, 14);
+}
+
+TEST(nv_log_redo_last_slot_used_or_pending)
+{
+    CHECK(!nv_log_redo(0, (uint8_t)N, false));
+    CHECK(!nv_log_redo(14, (uint8_t)N, false));
+    CHECK(!nv_log_redo(15, (uint8_t)N, false));   /* ô cuối còn trắng: ghi định kỳ sẽ xóa, không cần ghi bù */
+    CHECK(nv_log_redo(16, (uint8_t)N, false));    /* ô cuối đã dùng (ghi khẩn hoặc xóa hỏng): ghi bù */
+    CHECK(nv_log_redo(0, (uint8_t)N, true));      /* còn REQ_KWH chưa ghi được */
+    CHECK(nv_log_redo(16, (uint8_t)N, true));
+}
+
+/* Vòng T_Storage (svc_storage_task) qua hai hàm thuần: mỗi vòng, nv_log_redo → ghi bắt buộc theo nv_log_plan; không xong
+ * (APP_ERR_BUSY hoặc lỗi) thì còn chờ, vòng sau thử lại. Trả next sau vòng; *pending cập nhật như svc_storage. */
+static uint8_t loop_step(uint8_t next, bool *pending, bool mains_ok, bool write_ok)
+{
+    if (!nv_log_redo(next, (uint8_t)N, *pending)) {
+        return next;
+    }
+    bool erase = false;
+    uint8_t slot = 99;
+    const app_err_t e = nv_log_plan(next, (uint8_t)N, false, mains_ok, &erase, &slot);
+    if (e != APP_OK) {
+        *pending = true;
+        return next;
+    }
+    *pending = !write_ok;
+    return (uint8_t)(slot + 1U);   /* ô ghi hỏng vẫn tính là đã dùng */
+}
+
+TEST(nv_log_reclaim_after_urgent_last_slot)
+{
+    /* Khởi động sau ghi khẩn vào ô 15: không xóa khi chưa có điện ổn định (I1), xóa ở vòng đầu có điện ổn định */
+    bool pending = false;
+    uint8_t next = 16;
+    next = loop_step(next, &pending, false, true);
+    next = loop_step(next, &pending, false, true);
+    CHECK_EQ(next, 16);
+    CHECK(pending);
+    next = loop_step(next, &pending, true, true);
+    CHECK_EQ(next, 1);
+    CHECK(!pending);
+    next = loop_step(next, &pending, true, true);
+    CHECK_EQ(next, 1);   /* xong: không ghi thêm */
+
+    /* Sụt áp không reset (M4): ghi khẩn vào ô 15 → ô cuối đã dùng → ghi bù khi điện ổn định lại */
+    bool erase = true;
+    uint8_t slot = 99;
+    CHECK_EQ(nv_log_plan(15, (uint8_t)N, true, false, &erase, &slot), APP_OK);
+    CHECK_EQ(slot, 15);
+    next = 16;
+    pending = false;
+    next = loop_step(next, &pending, false, true);
+    CHECK_EQ(next, 16);
+    next = loop_step(next, &pending, true, true);
+    CHECK_EQ(next, 1);
+}
+
+TEST(nv_log_forced_retries_until_written)
+{
+    /* REQ_KWH khi ô kế tiếp 15 và điện chưa ổn định (M5): không xóa, giữ yêu cầu */
+    bool pending = true;
+    uint8_t next = 15;
+    next = loop_step(next, &pending, false, true);
+    CHECK_EQ(next, 15);
+    CHECK(pending);
+    /* Điện ổn định nhưng ghi hỏng: ô 0 đã dùng, còn chờ, vòng sau ghi ô 1 */
+    next = loop_step(next, &pending, true, false);
+    CHECK_EQ(next, 1);
+    CHECK(pending);
+    next = loop_step(next, &pending, false, true);   /* không phải xóa: ghi luôn, không cần điện ổn định */
+    CHECK_EQ(next, 2);
+    CHECK(!pending);
 }
 
 /* ----------------------------------------------------------------- tvec_word */

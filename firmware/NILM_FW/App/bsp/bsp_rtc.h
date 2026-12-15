@@ -6,7 +6,8 @@
  * Lỗi      : LSE không lên trong RTC_LSE_TIMEOUT_MS, hoặc chờ RSF/RTOFF quá RTC_SPIN_MAX lần → đếm (bsp_rtc_error_count)
  * Hằng số  : RTC_LSE_TIMEOUT_MS, RTC_SPIN_MAX (app_config.h); BSP_RTC_PRL
  * Cách thử : chỉ thử trên mạch (Task 11): lệnh "time" đặt/đọc giờ, "stat" xem rtc_err; rút nguồn (có pin) rồi cắm lại,
- *            giờ vẫn chạy */
+ *            giờ vẫn chạy. Lần bật đầu (LSE chưa chạy) rtc=START tới RTC_LSE_TIMEOUT_MS (30 s): đợi hết rồi mới kết
+ *            luận về thạch anh LSE */
 #ifndef BSP_RTC_H
 #define BSP_RTC_H
 

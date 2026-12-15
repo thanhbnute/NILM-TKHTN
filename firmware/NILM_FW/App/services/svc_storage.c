@@ -15,6 +15,7 @@
 #include "nv_record.h"
 #include "svc_calib.h"
 #include "svc_energy.h"
+#include "svc_meas.h"
 #include "svc_nilm.h"
 
 #define CAL_LEN ((uint8_t)sizeof(dsp_calib_t))
@@ -270,12 +271,13 @@ static app_err_t save_calib(void)
 }
 
 /* Ghi payload p (CRC c) vào ô kế tiếp của trang 63 rồi đọc lại kiểm tra. Ghi thường: hết ô (chỉ còn ô cuối) thì xóa
- * trang rồi ghi ô 0. Khẩn: không xóa, hết ô thì APP_ERR_FULL. Ô ghi hỏng vẫn tính là đã dùng. */
+ * trang rồi ghi ô 0, nhưng chỉ khi điện lưới ổn định (svc_meas_mains_ok), không thì APP_ERR_BUSY và không đụng flash.
+ * Khẩn: không xóa, hết ô thì APP_ERR_FULL. Ô ghi hỏng vẫn tính là đã dùng. */
 static app_err_t write_kwh(const uint8_t p[NILM_ENERGY_REC_LEN], uint16_t c, bool urgent)
 {
     bool erase = false;
     uint8_t slot = 0;
-    app_err_t e = nv_log_plan(s_stats.kwh_next, (uint8_t)KWH_SLOTS, urgent, &erase, &slot);
+    app_err_t e = nv_log_plan(s_stats.kwh_next, (uint8_t)KWH_SLOTS, urgent, svc_meas_mains_ok(), &erase, &slot);
     if (e != APP_OK) {
         return e;
     }
@@ -320,36 +322,38 @@ static void count_save(app_err_t e)
 }
 
 /* Đóng gói kWh (mutex NILM ≤ KWH_LOCK_MS) rồi ghi. Không force mà giống bản cuối trên flash thì bỏ qua, không đếm
- * (máy không tải không làm mòn flash). Khóa quá hạn hay ghi hỏng thì đếm lỗi. */
-static void save_kwh(bool urgent, bool force)
+ * (máy không tải không làm mòn flash). Khóa quá hạn hay ghi hỏng thì đếm lỗi. APP_ERR_BUSY (phải xóa trang mà điện
+ * lưới chưa ổn định) là hoãn, không đếm. Trả APP_OK khi đã ghi hoặc bỏ qua vì giống bản cuối. */
+static app_err_t save_kwh(bool urgent, bool force)
 {
     uint8_t p[NILM_ENERGY_REC_LEN];
     app_err_t e = svc_energy_pack(p, KWH_LOCK_MS);
     if (e == APP_OK) {
         const uint16_t c = crc16_modbus(p, (uint16_t)NILM_ENERGY_REC_LEN);
         if (!force && c == s_kwh_crc) {
-            return;
+            return APP_OK;
         }
         e = write_kwh(p, c, urgent);
     }
-    count_save(e);
+    if (e != APP_ERR_BUSY) {    /* BUSY chỉ đến từ nv_log_plan: svc_energy_pack, bsp_flash, nv_record không trả BUSY */
+        count_save(e);
+    }
+    return e;
 }
 
 void svc_storage_task(void *arg)
 {
     (void)arg;
     uint32_t due = bsp_sys_ms() + STORAGE_PERIOD_MS;
-    if (s_stats.kwh_next >= KWH_SLOTS) {
-        save_kwh(false, true);  /* hết ô trắng (vd. sau ghi khẩn vào ô cuối): xóa trang, có lại ô cho ghi khẩn */
-    }
+    bool redo = false;  /* còn ghi bắt buộc chưa xong (REQ_KWH bị hoãn hoặc hỏng): thử lại mỗi vòng */
     for (;;) {
         alive_beat((uint8_t)APP_TASK_STORAGE);
         uint8_t req = 0;
         if (osMessageQueueGet(s_q, &req, NULL, 500U) == osOK) {     /* hết hạn chờ: chỉ để báo sống */
             if (req == SVC_STORAGE_REQ_KWH) {
-                save_kwh(false, true);
+                redo = true;    /* ghi ngay bên dưới, cùng chỗ với ghi bù */
             } else if (req == SVC_STORAGE_REQ_KWH_URGENT) {
-                save_kwh(true, false);
+                (void)save_kwh(true, false);    /* lỗi đã đếm trong save_kwh; ghi khẩn không thử lại */
             } else if (req == SVC_STORAGE_REQ_CALIB) {
                 const app_err_t e = save_calib();
                 if (e == APP_OK) {
@@ -362,9 +366,15 @@ void svc_storage_task(void *arg)
                 count_save(APP_ERR_PARAM);
             }
         }
+        /* Ghi bắt buộc và ghi bù: ô cuối đã dùng (sau ghi khẩn vào ô cuối, kể cả khi sụt áp mà MCU không reset; xóa hỏng)
+         * thì xóa trang để có lại ô cho ghi khẩn. Không làm lúc khởi động: xóa chỉ khi điện lưới đã ổn định (≥ 1 s), hoãn
+         * hoặc hỏng thì vòng sau (≤ 500 ms) thử lại */
+        if (nv_log_redo(s_stats.kwh_next, (uint8_t)KWH_SLOTS, redo)) {
+            redo = save_kwh(false, true) != APP_OK;
+        }
         if ((int32_t)(bsp_sys_ms() - due) >= 0) {   /* mod 2^32: đúng cả khi bộ đếm ms quay vòng */
             due += STORAGE_PERIOD_MS;
-            save_kwh(false, false);
+            (void)save_kwh(false, false);   /* lỗi đã đếm; hoãn (BUSY) hoặc hỏng: thử lại ở kỳ sau */
         }
     }
 }

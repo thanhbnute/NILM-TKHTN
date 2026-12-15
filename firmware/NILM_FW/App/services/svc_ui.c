@@ -345,15 +345,19 @@ static void dev_money(const svc_energy_sum_t *s, const svc_energy_dev_t *d)
     text_col(0, 43, b);
 }
 
-/* Trang một thiết bị (idx < n_cls) hoặc trang Khac (idx ≥ n_cls): tên, trạng thái, P, kWh, tiền */
+/* Trang một thiết bị (idx < n_cls) hoặc trang Khac (idx ≥ n_cls): tên, trạng thái, P, kWh, tiền.
+ * svc_nilm_class báo RANGE (tập học vừa xóa bằng "nilm clr", n_cls của nhịp 1 s chưa kịp đổi) thì vẽ như Khac */
 APP_NOINLINE static void dev_page(uint8_t idx, const svc_energy_sum_t *s)
 {
-    const bool other = idx >= s->n_cls;
-    svc_energy_dev_t d;
     char nm[NILM_NAME_LEN] = "Khac";
     uint8_t cnt = 0;
-    if (svc_energy_dev(other ? (uint8_t)SVC_ENERGY_OTHER : idx, &d) != APP_OK ||
-        (!other && svc_nilm_class(idx, nm, &cnt) != APP_OK)) {
+    app_err_t e = APP_ERR_RANGE;
+    if (idx < s->n_cls) {
+        e = svc_nilm_class(idx, nm, &cnt);
+    }
+    const bool other = e == APP_ERR_RANGE;
+    svc_energy_dev_t d;
+    if ((e != APP_OK && !other) || svc_energy_dev(other ? (uint8_t)SVC_ENERGY_OTHER : idx, &d) != APP_OK) {
         header_bar("THIET BI  BAN");
         return;
     }
@@ -485,20 +489,25 @@ APP_NOINLINE static void draw_diag(void)
     text_col(0, 55, b);
 }
 
-/* Hàng "RTC <trạng thái> Flash <lỗi>" của trang HE THONG (tách hàm cho C2) */
-APP_NOINLINE static void sys_rtc_row(uint8_t y)
+/* Hàng "RTC <trạng thái>/<rtc_err> Fl <st_err> vlq<vlq>" của trang HE THONG (E2: cùng bộ đếm với "stat"; dài nhất
+ * "RTC START/0 Fl 0 vlq0" = 21 ký tự khi các số 1 chữ số). Tách hàm cho C2 */
+APP_NOINLINE static void sys_rtc_row(uint8_t y, uint32_t vlq)
 {
     svc_energy_sum_t s;
     (void)ui_sum(&s);   /* khóa quá hạn → rtc = 0xFF → "?" */
     svc_storage_stats_t ss;
     svc_storage_stats(&ss);
-    char b[24];
+    char b[24];         /* số lớn làm dòng dài hơn 21: fmt cắt ở 23, màn chỉ hiện 21 ký tự */
     fmt_t f;
     fmt_init(&f, b, (uint16_t)sizeof b);
     fmt_str(&f, "RTC ");
     fmt_str(&f, bsp_rtc_state_name(s.rtc));
-    fmt_str(&f, " Flash ");
+    fmt_char(&f, '/');
+    fmt_u32(&f, bsp_rtc_error_count());
+    fmt_str(&f, " Fl ");
     fmt_u32(&f, ss.errors);
+    fmt_str(&f, " vlq");
+    fmt_u32(&f, vlq);
     text_col(0, y, b);
 }
 
@@ -541,7 +550,7 @@ APP_NOINLINE static void draw_sys(void)
     fmt_fix(&f, (int32_t)(ms.cyc_max / (BSP_SYS_HZ / 1000U * MEAS_FRAME_MS / 1000U)), 1);   /* 0,1 % của 20 ms */
     fmt_str(&f, "%");
     text_col(0, 37, b);
-    sys_rtc_row(46);
+    sys_rtc_row(46, ms.vloss_qfull);
 
     fmt_init(&f, b, (uint16_t)sizeof b);
     bsp_fault_rec_t r;
