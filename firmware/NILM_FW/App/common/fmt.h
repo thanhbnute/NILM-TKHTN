@@ -6,7 +6,7 @@
  * Lỗi      : hết chỗ → cắt bớt, đặt overflow = true (không bao giờ ghi quá cap)
  * Hằng số  : không
  * Cách thử : test_common.c (fmt_fix_values, fmt_overflow_truncates, fmt_ints_hex_width,
- *            fmt_line_end_always_terminates) */
+ *            fmt_line_end_always_terminates, fmt_u32_grp_inserts_dots in test_civil.c) */
 #ifndef FMT_H
 #define FMT_H
 
@@ -34,6 +34,9 @@ void fmt_u32(fmt_t *f, uint32_t v);
 
 /* Nối số có dấu hệ 10 */
 void fmt_i32(fmt_t *f, int32_t v);
+
+/* Nối số không dấu có ký tự phân cách hàng nghìn, ví dụ (98500, '.') → "98.500" */
+void fmt_u32_grp(fmt_t *f, uint32_t v, char sep);
 
 /* Nối v / 10^dec với đúng dec chữ số lẻ, ví dụ (-1234, 2) → "-12.34", (5, 3) → "0.005"; dec ≤ 9 */
 void fmt_fix(fmt_t *f, int32_t v, uint8_t dec);

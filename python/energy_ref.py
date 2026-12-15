@@ -520,12 +520,12 @@ def _share_cases(out: list[str], rng: random.Random) -> None:
 
 def _calendar_cases(out: list[str], rng: random.Random) -> None:
     out.append("# d: lich (dap an tu datetime)")
-    epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
+    epoch = datetime(2000, 1, 1, tzinfo=timezone.utc)   # giay tu 2000-01-01 00:00:00 gio dia phuong (dat nhu UTC)
 
     def sec_of(*a: int) -> int:
         return int((datetime(*a, tzinfo=timezone.utc) - epoch).total_seconds())
 
-    secs = [0, 820_540_800, sec_of(2028, 2, 29), sec_of(2028, 2, 29, 23, 59, 59), sec_of(2028, 3, 1),
+    secs = [0, 850_638_605, sec_of(2028, 2, 29), sec_of(2028, 2, 29, 23, 59, 59), sec_of(2028, 3, 1),
             sec_of(2026, 12, 31, 23, 59, 59), sec_of(2027, 1, 1), sec_of(2099, 12, 31, 23, 59, 59)]
     secs += [rng.randint(0, 3_155_759_999) for _ in range(1000)]
     for s in secs:

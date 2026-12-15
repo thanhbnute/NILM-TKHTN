@@ -49,3 +49,5 @@ nhánh `nilm-kwh` tách từ `nilm-c` 2eb67b2. Task 11 (thử trên mạch) khô
 - Task 1: complete (python/energy_ref.py: Acc/split/Energy/Tariff + write_vectors, 24.012 dòng vector xác định, 427 dòng x, 1.008 dòng d; tests: Ran 83 … OK)
 - Ruling 6: khung ngẫu nhiên có thêm 1 % khung VALID|STALE (kế hoạch chỉ nói 2 % không VALID) — để vector phủ nhánh STALE trong chuỗi dài — nếu sai: không có, C xử lý cùng một điều kiện.
 - Ruling 7: dòng `n` không tên viết trần `n` (không có tên nào), `p`/`v` ghi 54 số thập phân (byte) rồi cờ — đúng quy ước "mọi dòng toàn số nguyên" — nếu sai: sửa bộ đọc ở test C, Python giữ nguyên.
+- Task 2: complete (common/civil, common/nv_log, fmt_u32_grp, tests/host/tvec + test_civil.c, host_test.py gọi energy_ref.py --vectors; host_test 77 test ALL PASS; flash 55.872 / RAM 18.896, không đổi vì chưa có nơi gọi)
+- Ruling 8: sửa python/energy_ref.py (Task 1): mốc dòng `d` đổi từ 1970-01-01 sang 2000-01-01 (và mẫu 820_540_800 → 850_638_605) — vector cũ lệch spec (giây từ 2000), test C không thể khớp — nếu sai: không có, chỉ đổi mốc trong phần sinh vector.
