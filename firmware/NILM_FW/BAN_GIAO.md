@@ -7,7 +7,7 @@ Quy tắc và cách đọc: `docs/04_QuyTac_Firmware.md`.
 
 ```
 size_report: Debug/NILM_FW.elf
-  Flash:  59008 / 61440 B (96.0 %), kết thúc 0x0800E680 (vùng lưu trữ từ 0x0800F000)
+  Flash:  58796 / 61440 B (95.7 %), kết thúc 0x0800E5AC (vùng lưu trữ từ 0x0800F000)
   RAM  :  19064 / 19456 B (98.0 %): .data 20, .bss 18012, ._user_heap_stack 1028
 PASS
 ```
@@ -53,6 +53,7 @@ PASS
 | nilm | `nilm_knn.h` | kNN (k = 3) trên z-score × 256 của (\|ΔP\|, \|ΔQ\|, \|Δh3\|), ngưỡng loại bỏ chung và theo lớp | nilm_core (và test); bản Python: Knn trong python/nilm_ref.py | nilm_knn_t do bên gọi giữ; phải fit lại mỗi khi tập học đổi (classify trả -1 nếu n lệch) |
 | nilm | `nilm_tariff.h` | Tiền điện 5 bậc có VAT, chia tiền theo thiết bị, tỉ lệ phần nghìn | svc_energy (OLED, CLI) và test; bản Python: python/energy_ref.py (Tariff, cost_vnd, share_vnd, permille, tier) | biểu giá do bên gọi giữ (const nilm_tariff_t *); mô-đun không giữ trạng thái, không biến tĩnh |
 | nilm | `nilm_train.h` | Tập học NILM: ≤ 64 mẫu (\|ΔP\|, \|ΔQ\|, \|Δh3\| kiểu u16) của ≤ 8 lớp có tên; ảnh 612 B để lưu flash | nilm_knn, nilm_core; svc_nilm (lệnh CLI, nạp/lưu trang flash 62) | struct do bên gọi giữ (svc_nilm giữ sau mutex) |
+| devices | `dev_font11.h` | Bộ con 14 ký tự " -.0123456789W" của font 11x18 (chỉ dòng công suất P dùng font này) | dev_ssd1306 (vẽ chữ với DEV_FONT_11X18) | bảng hằng trong flash, không trạng thái; gọi được từ mọi task |
 | devices | `dev_pzem.h` | Giao thức Modbus-RTU của PZEM-004T v3: tạo gói hỏi 10 thanh ghi, giải gói trả lời 25 B | svc_pzem (T_Pzem, mỗi PZEM_PERIOD_MS) | không có trạng thái |
 | devices | `dev_ssd1306.h` | OLED SSD1306 128×64 qua I2C (địa chỉ 0x3C): bộ đệm khung 1 KB trong RAM, vẽ chữ, gửi cả khung | svc_ui (T_UI, mỗi UI_PERIOD_MS) | bộ đệm khung của riêng T_UI; không gọi từ task khác |
 | services | `svc_calib.h` | Hằng số hiệu chuẩn đang dùng (bản trong RAM), nạp từ flash lúc khởi động | app_main_init (init, trước RTOS); T_Measure (get mỗi khung); T_Comm (get/set); T_Storage (get khi ghi) | s_cal (12 B) đọc/ghi trong vùng găng taskENTER_CRITICAL (sau khi RTOS chạy) |
@@ -62,7 +63,7 @@ PASS
 | services | `svc_energy.h` | kWh tháng, hôm nay, từng thiết bị và tiền điện: giữ nilm_energy_t, giờ RTC, sang kỳ, gắn tập học | app_main_init (init, trước RTOS); T_NILM (*_locked, đang giữ mutex NILM); T_UI, T_Comm (sum, dev, set_time, reset_month); T_Storage (pack) | mọi trạng thái nằm sau mutex NILM (svc_nilm_lock), không có mutex riêng. Hàm *_locked chỉ gọi khi đang giữ khóa (không khóa lại); các hàm còn lại tự khóa có hạn chờ rồi mở. Chỉ T_NILM đụng RTC (D2) |
 | services | `svc_meas.h` | Vòng lặp T_Measure: mỗi 20 ms xử lý 64 cặp mẫu ADC → MeasFrame; xử lý khung REPLAY_IN | T_Measure (task); ngắt DMA1_Channel1 (qua bsp_adc, chỉ đặt cờ); T_Comm (replay, set_stream); T_UI, T_Comm (latest, stats) | s_latest, s_latest_raw ghi/đọc trong taskENTER_CRITICAL; s_stats từng trường 32 bit đọc không khóa; trạng thái replay chỉ T_Comm dùng |
 | services | `svc_nilm.h` | Nhận dạng thiết bị: vòng lặp T_NILM (Decimator → Nilm), tập học, vòng sự kiện, ảnh chụp cho OLED | app_main (bind, init trước RTOS); T_NILM (svc_nilm_task); T_Comm (lệnh CLI, pop_event); T_UI (view); T_Storage (lock/train_locked/unlock khi ghi tập học); svc_energy (lock/unlock trong sum/dev/set_time/reset_month/pack; train_locked lúc init) | tập học, kNN, trạng thái Nilm, vòng sự kiện, số đếm và trạng thái svc_energy nằm sau 1 mutex (kế thừa ưu tiên, app_main tạo tĩnh). Mọi hàm (trừ bind, init, task) khóa tối đa NILM_LOCK_MS rồi mở. T_NILM giữ khóa mỗi khung (step + svc_energy_*_locked) và mỗi lần hết hạn chờ khung (svc_energy_tick_locked) |
-| services | `svc_pzem.h` | Vòng lặp T_Pzem: mỗi PZEM_PERIOD_MS hỏi PZEM-004T qua USART3, đổi ra MeasFrame (src PZEM) | T_Pzem (task); ngắt USART3 (qua bsp_uart, chỉ đặt cờ); T_Comm (enable, latest, stats); T_UI (latest) | s_latest + s_t_ms ghi/đọc trong taskENTER_CRITICAL; s_enabled, s_stats đọc không khóa |
+| services | `svc_pzem.h` | Vòng lặp T_Pzem: mỗi PZEM_PERIOD_MS hỏi PZEM-004T qua USART3, đổi ra MeasFrame (src PZEM) | T_Pzem (task); ngắt USART3 (qua bsp_uart, chỉ đặt cờ); T_Comm (enable, latest, stats); T_UI (latest) | s_latest + s_t_ms + s_ewh ghi/đọc trong taskENTER_CRITICAL; s_enabled, s_stats đọc không khóa |
 | services | `svc_storage.h` | Lưu hiệu chuẩn (trang 60/61 A/B), tập học NILM (trang 62), nhật ký kWh (trang 63); T_Storage | app_main_init (load_calib qua svc_calib_init, load_nilm qua svc_nilm_init, load_kwh qua svc_energy_init, trước RTOS); T_Comm (request_save_calib, request_save_nilm); T_NILM (request_save_kwh, qua svc_energy); T_Measure (request_urgent_kwh, khi mất điện); T_Storage (svc_storage_task) | q_storage (app_main tạo); s_seq, s_next_slot, s_stats.kwh_* chỉ T_Storage ghi sau khi RTOS chạy; s_stats đọc không khóa (từng trường ≤ 32 bit); bộ đệm 214 B dùng chung cho đọc/ghi tập học và kWh (trước RTOS: load_nilm, load_kwh; sau đó chỉ T_Storage). Ghi tập học giữ mutex NILM suốt lúc xóa + ghi (T_NILM bỏ vài khung); ghi kWh chỉ giữ mutex lúc đóng gói (≤ KWH_LOCK_MS) |
 | services | `svc_ui.h` | Vòng lặp T_UI: vẽ OLED mỗi UI_PERIOD_MS, nút Chọn đổi trang (TONG → THIET BI → CHAN DOAN → HE THONG) | T_UI (task); ngắt EXTI15_10 (qua bsp_io, chỉ đặt cờ); T_Comm (stats) | chỉ đọc số liệu service qua các hàm …_latest, …_stats, svc_nilm_view (khóa mutex NILM ≤ 50 ms); s_stats từng trường 32 bit đọc không khóa |
 | app | `app_main.h` | Điểm nối duy nhất giữa code CubeMX (Core/) và code nhóm (App/) | main.c (USER CODE 2, Error_Handler_Debug), freertos.c (RTOS_THREADS, StartDefaultTask, USER CODE 4/5), FreeRTOSConfig.h (configASSERT, USER CODE 1 — khai báo lại nguyên mẫu, xem ghi chú dưới) | không |
@@ -693,6 +694,20 @@ Hàm public:
 - `uint8_t nilm_train_count(const nilm_train_t *t, uint8_t cls);` — Số mẫu của lớp cls
 - `uint16_t nilm_train_crc(const nilm_train_t *t);` — CRC16-MODBUS của cả 612 B (so với crc của python/nilm_eval.py train_crc)
 
+### `App/devices/dev_font11.h` — Bộ con 14 ký tự " -.0123456789W" của font 11x18 (chỉ dòng công suất P dùng font này)
+
+- **Lớp:** devices
+- **Vào/Ra:** vào 1 ký tự; ra con trỏ tới DEV_FONT11_ROWS hàng uint16_t của ký tự đó, hoặc NULL nếu ngoài bộ
+- **Gọi từ:** dev_ssd1306 (vẽ chữ với DEV_FONT_11X18)
+- **Dùng chung:** bảng hằng trong flash, không trạng thái; gọi được từ mọi task
+- **Lỗi:** ký tự ngoài bộ (kể cả '\0') trả NULL; bên gọi vẽ ô trống cùng độ rộng
+- **Hằng số:** DEV_FONT11_W, DEV_FONT11_ROWS, DEV_FONT11_SET
+- **Cách thử:** test_font_sub.c (từng glyph khớp từng byte với Font_11x18 gốc của afiskon)
+
+Hàm public:
+
+- `const uint16_t *dev_font11_glyph(char c);` — Glyph của c (mỗi hàng 1 uint16_t, bit 15 = cột trái), hoặc NULL nếu c ngoài DEV_FONT11_SET
+
 ### `App/devices/dev_pzem.h` — Giao thức Modbus-RTU của PZEM-004T v3: tạo gói hỏi 10 thanh ghi, giải gói trả lời 25 B
 
 - **Lớp:** devices (C thuần, không gọi bsp: svc_pzem lo gửi/nhận qua bsp_uart_pzem_*)
@@ -774,7 +789,7 @@ Hàm public:
 - **Gọi từ:** T_Comm (svc_comm); app_main (set_threads, trước khi RTOS chạy)
 - **Dùng chung:** không giữ trạng thái riêng ngoài bảng thread (ghi 1 lần lúc khởi động); đọc số liệu các service
 - **Lỗi:** lệnh lạ, thiếu/thừa tham số, số sai cú pháp → "ERR 1 PARAM"; ngoài dải → "ERR 6 RANGE"; lỗi của service trả về in nguyên mã (vd "ERR 8 FULL" khi hàng đợi ghi flash đầy)
-- **Hằng số:** CLI_LINE_MAX, COMM_BAUD_MIN/MAX; danh sách lệnh: help ver stat reg meas raw cap stream baud cal pzem replay fault reset test
+- **Hằng số:** CLI_LINE_MAX, COMM_BAUD_MIN/MAX; danh sách lệnh: help ver stat reg meas raw cap stream baud cal pzem replay fault reset test nilm learn time kwh
 - **Cách thử:** nilm_uart.py cmd "<lệnh>"; nilm_uart.py fuzz (dòng rác, dòng quá dài)
 
 Hàm public:
@@ -875,7 +890,7 @@ Hàm public:
 - **Lớp:** services
 - **Vào/Ra:** vào 25 B trả lời Modbus (bsp_uart_pzem); ra MeasFrame mới nhất + tuổi (ms)
 - **Gọi từ:** T_Pzem (task); ngắt USART3 (qua bsp_uart, chỉ đặt cờ); T_Comm (enable, latest, stats); T_UI (latest)
-- **Dùng chung:** s_latest + s_t_ms ghi/đọc trong taskENTER_CRITICAL; s_enabled, s_stats đọc không khóa
+- **Dùng chung:** s_latest + s_t_ms + s_ewh ghi/đọc trong taskENTER_CRITICAL; s_enabled, s_stats đọc không khóa
 - **Lỗi:** không trả lời trong PZEM_REPLY_TIMEOUT_MS → timeouts++ rồi hủy truyền; sai CRC → crc_err++; sai độ dài/địa chỉ/lỗi đường truyền → other_err++. Số đo cũ hơn PZEM_STALE_MS → UI báo MAT PZEM
 - **Hằng số:** PZEM_PERIOD_MS, PZEM_REPLY_TIMEOUT_MS, PZEM_STALE_MS, PZEM_ADDR_DEFAULT
 - **Cách thử:** cắm PZEM, lệnh "pzem on" rồi "pzem"; rút dây PZEM xem pz_to tăng và OLED báo MAT PZEM
@@ -885,6 +900,7 @@ Hàm public:
 - `void svc_pzem_enable(bool on);` — Bật/tắt hỏi PZEM (mặc định tắt: chỉ dùng khi hiệu chuẩn hoặc chạy PA dự phòng)
 - `bool svc_pzem_enabled(void);` — true nếu đang hỏi PZEM
 - `bool svc_pzem_latest(MeasFrame *m, uint32_t *age_ms);` — Chép số đo mới nhất; *age_ms = số ms từ lần đọc được đó. false nếu chưa đọc được lần nào.
+- `bool svc_pzem_energy(uint32_t *wh);` — Chép e_Wh (điện năng tích lũy của PZEM, 1 Wh) của lần đọc gần nhất vào *wh. false nếu chưa đọc được lần nào.
 - `void svc_pzem_stats(svc_pzem_stats_t *st);` — Chép bộ đếm
 - `void svc_pzem_task(void *arg);` — Thân task T_Pzem
 

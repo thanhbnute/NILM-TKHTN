@@ -77,3 +77,9 @@ nhánh `nilm-kwh` tách từ `nilm-c` 2eb67b2. Task 11 (thử trên mạch) khô
 - Ghi chú Task 7: flash tăng 176 B (58.832 → 59.008), RAM tăng 16 B (19.048 → 19.064). Còn 2.432 B flash, 392 B RAM cho Task 8–9.
 - Ruling: cắt font 11x18 còn 14 ký tự " -.0123456789W" (người dùng chọn 15/12/2026 khi Task 8 vượt C4 168 B) — chỉ dòng P dùng font này; glyph giữ nguyên từng byte, có test so với bản gốc — nếu sai: ký tự khác vẽ bằng 11x18 sẽ hiện ô trống.
 - Ghi chú Task 8a: flash (Release, đã gồm lệnh Task 8) 61.608 → 58.796 B, giảm 2.812 B; RAM 19.064 không đổi. host_test ALL PASS 91 test.
+- Task 8: complete (lệnh `time`, `kwh [dev|save|reset]`, `pzem ... ewh=`, `stat` thêm st_urg/vlf/vlq/rtc_err, svc_pzem_energy, `nilm_uart.py time` + set_time; kwh dev xấu nhất ~348 ký tự < 399; host_test ALL PASS 91 test, python 85 OK, tools 92 OK, check_rules sạch, không cảnh báo -Wstack-usage; Debug flash 58.796 / RAM 19.064; Release flash 58.796)
+- Ruling: đổi `vl_trip`/`vl_qful` (Task 7) thành `vlf`/`vlq` trong `stat` — brief Task 8 cố định tên vlf/vlq, tránh trùng trường — nếu sai: script PC đọc tên cũ (chưa có script nào).
+- Ruling: `kwh <lệnh con lạ>` gọi svc_energy_sum trước rồi mới báo PARAM — code gọn hơn, tiết kiệm flash — nếu sai: mất 1 lần giữ khóa NILM vô ích cho lệnh sai.
+- Ruling: `stat` thường ~300 ký tự (+~12 so với trước), vẫn dưới OUT_CAP 400; trường hợp mọi bộ đếm 10 chữ số vẫn bị cắt "~" như cũ — nếu sai: mất đuôi `stat` khi bộ đếm cực lớn.
+- Ruling: hai file Python giữ CRLF (index đã CRLF) — tránh diff toàn file — nếu sai: không có.
+- Ghi chú Task 8: Release trước font con vượt C4 168 B (61.608); sau T8a còn 58.796 B, thừa 2.644 B flash, 392 B RAM cho Task 9.

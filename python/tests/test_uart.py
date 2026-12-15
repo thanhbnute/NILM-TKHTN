@@ -1,4 +1,5 @@
 """Thử phần logic của nilm_uart (Link, replay, fuzz) với một mạch giả chạy dsp_ref — không cần cổng COM."""
+import datetime
 import sys
 import time
 import unittest
@@ -90,6 +91,39 @@ class TestLink(unittest.TestCase):
         ok, sent = u.fuzz(u.Link(FakeDevice()), rounds=20, seed=1)
         self.assertTrue(ok)
         self.assertGreater(sent, 0)
+
+
+class ScriptLink:
+    """Link giả cho set_time: ghi các dòng đã gửi, trả lời dựng sẵn theo dòng lệnh."""
+
+    def __init__(self, replies):
+        self.replies = replies
+        self.sent = []
+
+    def command(self, line, timeout=1.0):
+        self.sent.append(line)
+        return self.replies.get(line)
+
+
+class TestSetTime(unittest.TestCase):
+    def test_set_time_sends_pc_clock_and_checks_readback(self):
+        link = ScriptLink({"time 2026-12-15 08:30:05": "OK time set",
+                           "time": "OK time 2026-12-15 08:30:07 rtc=RUN"})
+        sleeps = []
+        now = datetime.datetime(2026, 12, 15, 8, 30, 5)
+        ok, reply = u.set_time(link, now, sleep=sleeps.append)
+        self.assertTrue(ok)
+        self.assertIn("08:30:07", reply)
+        self.assertEqual(link.sent, ["time 2026-12-15 08:30:05", "time"])
+        self.assertEqual(sleeps, [1.5])
+
+    def test_set_time_stops_on_err(self):
+        link = ScriptLink({"time 2026-12-15 08:30:05": "ERR 9 STATE"})
+        sleeps = []
+        ok, reply = u.set_time(link, datetime.datetime(2026, 12, 15, 8, 30, 5), sleep=sleeps.append)
+        self.assertEqual((ok, reply), (False, "ERR 9 STATE"))
+        self.assertEqual(len(link.sent), 1)
+        self.assertEqual(sleeps, [])
 
 
 if __name__ == "__main__":

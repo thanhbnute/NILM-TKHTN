@@ -12,13 +12,16 @@
 #include "bsp_adc.h"
 #include "bsp_fault.h"
 #include "bsp_i2c.h"
+#include "bsp_rtc.h"
 #include "bsp_sys.h"
 #include "bsp_uart.h"
 #include "bsp_wdg.h"
+#include "civil.h"
 #include "cli_args.h"
 #include "svc_calib.h"
 #include "svc_capture.h"
 #include "svc_comm.h"
+#include "svc_energy.h"
 #include "svc_meas.h"
 #include "svc_nilm.h"
 #include "svc_pzem.h"
@@ -187,8 +190,8 @@ static app_err_t cmd_stat(uint8_t argc, char **argv, fmt_t *out, svc_cli_action_
     kv_u32(out, "adc_st", ms.start_err);
     kv_u32(out, "drop", ms.stream_drops);
     kv_u32(out, "nl_drop", ms.nilm_drops);
-    kv_u32(out, "vl_trip", ms.vloss_trips);
-    kv_u32(out, "vl_qful", ms.vloss_qfull);
+    kv_u32(out, "vlf", ms.vloss_trips);
+    kv_u32(out, "vlq", ms.vloss_qfull);
     svc_nilm_status_t ns;
     kv_u32(out, "nl_lock", svc_nilm_status(&ns) == APP_OK ? ns.lock_timeouts : UINT32_MAX);
     kv_u32(out, "uart_err", bsp_uart_pc_errors());
@@ -206,6 +209,8 @@ static app_err_t cmd_stat(uint8_t argc, char **argv, fmt_t *out, svc_cli_action_
     kv_u32(out, "pz_err", ps.other_err);
     kv_u32(out, "st_save", ss.saves);
     kv_u32(out, "st_err", ss.errors);
+    kv_u32(out, "st_urg", ss.kwh_urgent);
+    kv_u32(out, "rtc_err", bsp_rtc_error_count());
     return APP_OK;
 }
 
@@ -525,6 +530,10 @@ static app_err_t cmd_pzem(uint8_t argc, char **argv, fmt_t *out, svc_cli_action_
     if (svc_pzem_latest(&m, &age)) {
         kv_u32(out, "age", age);
         print_frame(out, &m);
+        uint32_t wh = 0;
+        if (svc_pzem_energy(&wh)) {
+            kv_u32(out, "ewh", wh);
+        }
     } else {
         fmt_str(out, " none");
     }
@@ -534,6 +543,137 @@ static app_err_t cmd_pzem(uint8_t argc, char **argv, fmt_t *out, svc_cli_action_
     kv_u32(out, "to", ps.timeouts);
     kv_u32(out, "crc", ps.crc_err);
     kv_u32(out, "err", ps.other_err);
+    return APP_OK;
+}
+
+/* In ":" rồi số, hoặc "-" khi chưa có (chưa có giá, hoặc Khác không đếm số lần bật) */
+static void fmt_opt(fmt_t *f, uint32_t v, bool have)
+{
+    if (have) {
+        fmt_u32(f, v);
+    } else {
+        fmt_char(f, '-');
+    }
+}
+
+/* time | time <YYYY-MM-DD> <HH:MM:SS>: đọc hoặc đặt giờ RTC (chỉ T_NILM đụng RTC; đặt qua svc_energy) */
+static app_err_t cmd_time(uint8_t argc, char **argv, fmt_t *out, svc_cli_action_t *act)
+{
+    (void)act;
+    if (argc == 3U) {
+        uint32_t sec = 0;
+        app_err_t e = civil_parse(argv[1], argv[2], &sec);
+        if (e == APP_OK) {
+            e = svc_energy_set_time(sec);
+        }
+        fmt_str(out, " set");
+        return e;
+    }
+    svc_energy_sum_t s;
+    if (argc != 1U) {
+        return APP_ERR_PARAM;
+    }
+    app_err_t e = svc_energy_sum(&s);
+    if (e != APP_OK) {
+        return e;
+    }
+    fmt_char(out, ' ');
+    if (s.sec == 0U) {
+        fmt_char(out, '-');
+    } else {
+        civil_t c;
+        char buf[CIVIL_STR_LEN];
+        civil_from_sec(s.sec, &c);
+        civil_format(&c, buf);
+        fmt_str(out, buf);
+    }
+    fmt_str(out, " rtc=");
+    fmt_str(out, bsp_rtc_state_name(s.rtc));
+    return APP_OK;
+}
+
+/* kwh dev: " tên:Wh:lần:đồng" cho từng lớp đã gắn, rồi khac (lần = "-"), rồi " pend" nếu đang chờ gắn */
+static app_err_t kwh_print_dev(fmt_t *out, const svc_energy_sum_t *s)
+{
+    for (uint8_t c = 0; c <= s->n_cls && c <= NILM_CLASS_MAX; c++) {
+        char name[NILM_NAME_LEN] = "khac";
+        uint8_t n = 0;
+        uint8_t id = SVC_ENERGY_OTHER;
+        if (c < s->n_cls && c < NILM_CLASS_MAX) {
+            id = c;
+            app_err_t e = svc_nilm_class(c, name, &n);
+            if (e == APP_ERR_RANGE) {
+                continue;
+            }
+            if (e != APP_OK) {
+                return e;
+            }
+        }
+        svc_energy_dev_t d;
+        app_err_t e = svc_energy_dev(id, &d);
+        if (e != APP_OK) {
+            return e;
+        }
+        fmt_char(out, ' ');
+        fmt_str(out, name);
+        fmt_char(out, ':');
+        fmt_u32(out, d.wh);
+        fmt_char(out, ':');
+        fmt_opt(out, d.n_on, id != SVC_ENERGY_OTHER);
+        fmt_char(out, ':');
+        fmt_opt(out, d.vnd, s->tariff_ok);
+        if (id == SVC_ENERGY_OTHER) {
+            break;
+        }
+    }
+    if (s->pending) {
+        fmt_str(out, " pend");
+    }
+    return APP_OK;
+}
+
+/* kwh | kwh dev | kwh save | kwh reset */
+static app_err_t cmd_kwh(uint8_t argc, char **argv, fmt_t *out, svc_cli_action_t *act)
+{
+    (void)act;
+    if (argc == 2U) {
+        fmt_char(out, ' ');
+        fmt_str(out, argv[1]);
+        if (strcmp(argv[1], "save") == 0) {
+            return svc_storage_request_save_kwh();
+        }
+        if (strcmp(argv[1], "reset") == 0) {
+            return svc_energy_reset_month();
+        }
+    } else if (argc != 1U) {
+        return APP_ERR_PARAM;
+    }
+    svc_energy_sum_t s;
+    app_err_t e = svc_energy_sum(&s);
+    if (e != APP_OK) {
+        return e;
+    }
+    if (argc == 2U) {
+        return (strcmp(argv[1], "dev") == 0) ? kwh_print_dev(out, &s) : APP_ERR_PARAM;
+    }
+    svc_storage_stats_t ss;
+    svc_storage_stats(&ss);
+    kv_u32(out, "ky", s.yymm);
+    kv_u32(out, "dd", s.dd);
+    kv_u32(out, "wh", s.wh_total);
+    kv_u32(out, "day", s.wh_day);
+    kv_u32(out, "khac", s.wh_other);
+    fmt_str(out, " vnd=");
+    fmt_opt(out, s.vnd, s.tariff_ok);
+    fmt_str(out, " bac=");
+    fmt_opt(out, s.tier, s.tariff_ok);
+    kv_u32(out, "n", s.n_bind);
+    kv_hex(out, "bind", s.bind_crc);
+    kv_u32(out, "pend", s.pending ? 1U : 0U);
+    kv_u32(out, "seq", ss.kwh_seq);
+    kv_u32(out, "next", ss.kwh_next);
+    fmt_str(out, " load=");
+    fmt_str(out, app_err_str(s.load));
     return APP_OK;
 }
 
@@ -613,7 +753,7 @@ static const svc_cli_cmd_t s_cmds[] = {
     {"meas", cmd_meas},     {"raw", cmd_raw},       {"cap", cmd_cap},     {"stream", cmd_stream},
     {"baud", cmd_baud},     {"cal", cmd_cal},       {"pzem", cmd_pzem},   {"replay", cmd_replay},
     {"fault", cmd_fault},   {"reset", cmd_reset},   {"test", cmd_test},   {"nilm", cmd_nilm},
-    {"learn", cmd_learn},
+    {"learn", cmd_learn},   {"time", cmd_time},     {"kwh", cmd_kwh},
 };
 #define CLI_NCMDS ((uint8_t)(sizeof s_cmds / sizeof s_cmds[0]))
 

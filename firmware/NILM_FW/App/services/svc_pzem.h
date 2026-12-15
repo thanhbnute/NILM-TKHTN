@@ -2,7 +2,7 @@
  * Lớp      : services
  * Vào/Ra   : vào 25 B trả lời Modbus (bsp_uart_pzem); ra MeasFrame mới nhất + tuổi (ms)
  * Gọi từ   : T_Pzem (task); ngắt USART3 (qua bsp_uart, chỉ đặt cờ); T_Comm (enable, latest, stats); T_UI (latest)
- * Dùng chung: s_latest + s_t_ms ghi/đọc trong taskENTER_CRITICAL; s_enabled, s_stats đọc không khóa
+ * Dùng chung: s_latest + s_t_ms + s_ewh ghi/đọc trong taskENTER_CRITICAL; s_enabled, s_stats đọc không khóa
  * Lỗi      : không trả lời trong PZEM_REPLY_TIMEOUT_MS → timeouts++ rồi hủy truyền; sai CRC → crc_err++;
  *            sai độ dài/địa chỉ/lỗi đường truyền → other_err++. Số đo cũ hơn PZEM_STALE_MS → UI báo MAT PZEM
  * Hằng số  : PZEM_PERIOD_MS, PZEM_REPLY_TIMEOUT_MS, PZEM_STALE_MS, PZEM_ADDR_DEFAULT
@@ -30,6 +30,9 @@ bool svc_pzem_enabled(void);
 
 /* Chép số đo mới nhất; *age_ms = số ms từ lần đọc được đó. false nếu chưa đọc được lần nào. */
 bool svc_pzem_latest(MeasFrame *m, uint32_t *age_ms);
+
+/* Chép e_Wh (điện năng tích lũy của PZEM, 1 Wh) của lần đọc gần nhất vào *wh. false nếu chưa đọc được lần nào. */
+bool svc_pzem_energy(uint32_t *wh);
 
 /* Chép bộ đếm */
 void svc_pzem_stats(svc_pzem_stats_t *st);
