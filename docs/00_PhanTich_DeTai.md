@@ -484,12 +484,20 @@ Mô hình tham chiếu chạy được là `python/nilm_ref.py` (chỉ số nguy
    - Thiết bị i đang bật thì E_i += P_i·Δt. P_i là mức đang theo dõi: ΔP khi bật, bám theo trong 20 s đầu; với nguồn
      xung thì cộng dồn các dao động.
    - Phần "khác" = E_tổng − ΣE_i.
+   - Trạng thái 15/12/2026 (nhánh `nilm-kwh`, `App/nilm/nilm_energy`, `App/services/svc_energy`):
+     - Tổng E đo bằng P của mạch. Phần của các thiết bị đang chạy được thu nhỏ theo P đo: nếu ΣP_i vượt P đo thì chia
+       lại tỉ lệ, không để "khác" âm.
+     - Khi số lớp hiện có ít hơn số lớp đã gắn (đang upload hoặc vừa `nilm clr`), mạch chờ gắn tối đa 30 s (30 nhịp
+       1 s): mọi thứ vào "khác", chưa xóa gì. Quá hạn thì coi là tập học đã thay: xóa kWh từng thiết bị, giữ tổng.
+     - Điện năng vẫn cộng khi chưa có giờ RTC; chỉ không sang ngày, sang tháng.
 8. Tiền điện:
    - Áp biểu giá 5 bậc lên **tổng** kWh trong tháng.
    - Chia tiền cho từng thiết bị theo tỉ lệ E_i / E_tổng. Biểu giá bậc thang tính trên tổng, nên chia theo
      tỉ lệ là cách công bằng.
    - Đơn giá 5 bậc là hằng số cấu hình. Nhóm điền từ văn bản giá điện EVN áp dụng từ 1/11/2026, vì tài
      liệu này chưa có số liệu.
+   - Trạng thái 15/12/2026: giá nằm ở `TARIFF_*` trong `App/config/app_config.h` (5 bậc 100/200/400/700 kWh,
+     1901/2289/2894/3456/3844 đ/kWh chưa VAT, VAT 8 %). Mọi chỗ khác chỉ đọc từ đây. Tiền tính trên u64, kẹp về u32.
 9. Trạng thái bản C (14/12/2026, nhánh `nilm-c`, kế hoạch `docs/superpowers/plans/2026-12-14-nilm-c.md`):
    - Đã có mục 1–5 trong `App/nilm/`. Mỗi quyết định khớp từng bit với `python/nilm_ref.py`: 8 phiên, 31.587 mẫu
      10 Hz, 128 quyết định, 0 lệch (test `nilm_vec_*` của `tools/host_test.py`).
@@ -797,8 +805,8 @@ Tổn hao biến áp là [Ước đoán]: lõi khoảng 0,30–0,35 W; dây đ�
 | NFR1, NFR2 | Ấm đun (~1,5–2 kW, PF ≈ 1), quạt (cảm), sạc laptop (phi tuyến). So mỗi tải 10 lần, mỗi lần 10 s | PZEM | Mốc 1 (8/12) và sau khi chuyển lên PCB |
 | FR2, NFR4 | 50 lần bật/tắt có ghi tay, và 1 giờ không thao tác để đếm báo sai | Nhật ký UART | 13–16/12 |
 | FR3, NFR3 | Tập học 5 lần × 5 thiết bị; tập thử ≥ 20 sự kiện khác | Python và mạch thật | Mốc 2 (15/12) |
-| FR5 | Chạy 2 giờ, so tổng kWh với bộ đếm năng lượng của PZEM | PZEM | 16–17/12 |
-| FR7, NFR12 | Rút điện giữa chừng, cắm lại, so số kWh | | 16/12 |
+| FR5 | Chạy 2 giờ, so tổng kWh với bộ đếm năng lượng của PZEM. Cách làm: `pzem on`, tải cố định ≥ 2 giờ, so ΔE mạch (`kwh`) với ΔE PZEM (`pzem`, trường `ewh=`). Đạt nếu sai lệch ≤ 5 % ΔE PZEM (đề xuất, cùng mức Mốc 1) | PZEM | 16–17/12 |
+| FR7, NFR12 | Rút điện giữa chừng, cắm lại, so số kWh. Cách làm: đặt giờ bằng `nilm_uart.py time`; chạy tải ≥ 500 W ít nhất 5 phút sau lần ghi gần nhất; ngay trước khi rút phích ghi `wh=` và `seq=` của `kwh`; rút phích 10 s, cắm lại, đọc `kwh`. Đạt nếu `seq` tăng đúng 1 (bản ghi khẩn) và `wh` không giảm quá vài Wh. `time` vẫn đúng sau khi tắt nguồn 1 phút (cần pin CR2032 và thạch anh LSE) | | 16/12 |
 | NFR7 | Đo cách ly, kiểm khoảng cách trên mạch in, thử cầu chì | Đồng hồ vạn năng | Trước lần cấp điện đầu tiên |
 | B7 | Đo Vin, 5 V, gợn (bằng ADC). Sau 1 giờ ở tải lớn nhất, hộp đóng: đo nhiệt độ vỏ L7805, C1, T2 và không khí trong hộp, so với B7.4 | Đồng hồ, nhiệt kế | 10/12 |
 
