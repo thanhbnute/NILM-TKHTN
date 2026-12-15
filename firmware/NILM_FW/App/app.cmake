@@ -54,6 +54,7 @@ set(APP_SRC_DSP
     ${APP_DIR}/dsp/dsp_isqrt.c
     ${APP_DIR}/dsp/dsp_offset.c
     ${APP_DIR}/dsp/dsp_power.c
+    ${APP_DIR}/dsp/dsp_vloss.c
 )
 set(APP_SRC_NILM
     ${APP_DIR}/nilm/nilm_core.c
