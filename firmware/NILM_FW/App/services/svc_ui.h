@@ -1,7 +1,7 @@
-/* svc_ui.h — Vòng lặp T_UI: đọc 2 nút Học/Chọn, vẽ OLED; Chọn đổi trang (TONG → THIET BI 1…n → Khac → CHAN DOAN → HE THONG → TONG),
- *            Học vào chế độ học (CHỌN TÊN → LẤY MẪU), giữ nút 5 s xóa kWh hoặc tập học
+/* svc_ui.h — Vòng lặp T_UI: đọc 2 nút, vẽ OLED, đổi trang, học và xóa bằng nút
  * Lớp      : services
- * Vào/Ra   : vào MeasFrame (svc_meas, svc_pzem), ảnh chụp sự kiện gần nhất và lượt học (svc_nilm_view), tên lớp
+ * Vào/Ra   : Chọn đổi trang (TONG → THIET BI 1…n → Khac → CHAN DOAN → HE THONG → TONG), Học vào chế độ học (CHỌN TÊN → LẤY MẪU),
+ *            giữ nút 5 s xóa kWh hoặc tập học. Vào MeasFrame (svc_meas, svc_pzem), ảnh chụp sự kiện gần nhất và lượt học (svc_nilm_view), tên lớp
  *            (svc_nilm_class), kWh và tiền (svc_energy_sum, svc_energy_dev), bộ đếm các service, mức 2 nút (bsp_io;
  *            cờ ngắt EXTI chỉ đánh thức T_UI), thao tác nút đã nhận dạng (ui_btn);
  *            ra khung hình 1 KB gửi qua dev_ssd1306, và các lệnh ghi: svc_energy_reset_month (giữ Chọn 5 s),
