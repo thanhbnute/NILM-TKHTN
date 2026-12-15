@@ -1,0 +1,48 @@
+# Sổ — kế hoạch docs/superpowers/plans/2026-12-15-kwh-tien-dien.md
+
+Cách chạy: mỗi task một subagent viết + một subagent rà (người dùng chọn 15/12/2026). Worktree `.worktrees/nilm-kwh`,
+nhánh `nilm-kwh` tách từ `nilm-c` 2eb67b2. Task 11 (thử trên mạch) không giao subagent.
+
+## Mốc gốc (15/12/2026, trong worktree)
+
+- host_test: 66 test, ALL PASS. unittest python: Ran 62 OK. unittest tools: Ran 92 OK.
+- Build Debug: BUILD OK, flash 55.872 B, RAM 18.896 / 19.456 B.
+
+## Rà trước khi chạy (pre-flight)
+
+| Cặp task | Bên làm ra → bên dùng | Kết quả |
+|---|---|---|
+| T1 → T2 | `energy_ref.py --vectors` (dòng `d`) → host_test.py gọi, test_civil.c đọc | Khớp |
+| T1 → T3 | thẻ c b n f o y k r x w p v, `dump` 46 số → test_energy.c | Lệch tên: Python gọi "mức", C là `nilm_run_t.p_dW` (int32). Xem Ruling 3 |
+| T1 → T4 | thẻ t s h, GIÁ GIẢ A/B → test_energy.c | Khớp; share dùng u64: (2³²−1)² + 2³¹ < 2⁶⁴ |
+| T2 → T3, T4 | `tvec_*` | Khớp |
+| T2 → T6 | `nv_log_scan/plan`, n = `KWH_SLOTS` 16 | Khớp |
+| T2 → T8, T9 | `civil_parse/format/from_sec`, `fmt_u32_grp` | Khớp |
+| T3 → T6 | `nilm_energy_*`, `NV_TYPE_KWH 6` | Khớp. nv_record: 8 B đầu + 54 B + 2 B CRC = 64 = `KWH_REC_LEN` |
+| T4 → T6 | `nilm_tariff_*`, hằng `TARIFF_*` | Khớp |
+| T5 → T6 | `bsp_rtc_*`; chỉ T_NILM gọi sau khởi động | Khớp |
+| T6 → T7 | `svc_storage_request_urgent_kwh` (không chờ) | Khớp |
+| T6, T7 → T8 | `svc_energy_sum/dev/set_time/reset_month`, stats `kwh_seq/next/urgent`, `vloss_trips/qfull` | Khớp |
+| T6 → T9 | `svc_energy_sum/dev` | Khớp |
+| Có sẵn → T3, T6, T8, T9 | `nilm_train_t.name[8][12]` (≤ 11 ký tự [a-z0-9_] + '\0'), `svc_nilm_train_locked`, `svc_nilm_class`, `svc_nilm_view`, `nv_record_unpack(... &seq)` (EMPTY khi toàn 0xFF) | Có đủ |
+
+| Task | Tự khớp với chính nó? |
+|---|---|
+| T1 | Có. Đếm lại 21 test → 83. Kiểm tay: split, cost 324.000/1.188.000, share 108.000, ‰ 333, Δt quay vòng, chuỗi PENDING 29 + RESET |
+| T2 | Có. 850638605 = 2026-12-15 08:30:05; 820540800 = 2026-01-01; 3155759999 = 2099-12-31 23:59:59 (đã tính lại) |
+| T3 | Có. Kích thước struct đúng 120 B |
+| T4 | Có. Số kiểm giá thật đã tính lại bằng Python |
+| T5 | Có (chỉ build) |
+| T6 | Có |
+| T7 | Có |
+| T8 | Có; `python/tests/test_uart.py` đã có sẵn, thêm 2 test → 85 |
+| T9 | Có |
+| T10 | Có |
+
+## Ruling
+
+- Ruling 1: Task 1 Step 0 (tạo nhánh) và việc commit spec + kế hoạch đã làm lúc chuẩn bị (commit ee58210, trong worktree) — spec/kế hoạch ở thư mục chính chưa được track nên worktree không có — nếu sai: không có, nội dung giống hệt.
+- Ruling 2: Sổ này tạo lúc chuẩn bị, kèm bảng rà; các task chỉ thêm dòng `Task N: complete …` (kèm flash/RAM) và Ruling của mình rồi commit cùng task — giữ Task 1 nhỏ và sổ có bảng rà ngay từ đầu — nếu sai: không có.
+- Ruling 3: "mức" của mục đang chạy (Python `runs[(cls, mức)]`) = `nilm_run_t.p_dW` (int32) trong C; test dựng `nilm_run_t` với `cls` và `p_dW`, các trường khác 0 — đây là trường bám mức của nilm_core — nếu sai: phần chia P của thiết bị sai, nhưng test khớp từng bit vẫn bắt được lệch giữa C và Python.
+- Ruling 4: tên trong file vector ≤ 11 ký tự [a-z0-9_], vì `NILM_NAME_LEN` 12 gồm '\0' — đúng luật của tập học — nếu sai: không có.
+- Ruling 5: mô hình: viết = Sonnet cho T1–T4, T7–T10, Opus cho T5, T6; rà = Sonnet, riêng T5, T6 dùng Opus; rà cuối toàn nhánh dùng Fable — T5 không có test trên PC, T6 nhiều file và có khóa/flash — nếu sai: tốn thêm lượt sửa.
