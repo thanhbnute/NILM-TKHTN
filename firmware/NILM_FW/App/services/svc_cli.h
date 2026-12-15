@@ -7,7 +7,7 @@
  * Lỗi      : lệnh lạ, thiếu/thừa tham số, số sai cú pháp → "ERR 1 PARAM"; ngoài dải → "ERR 6 RANGE";
  *            lỗi của service trả về in nguyên mã (vd "ERR 8 FULL" khi hàng đợi ghi flash đầy)
  * Hằng số  : CLI_LINE_MAX, COMM_BAUD_MIN/MAX; danh sách lệnh: help ver stat reg meas raw cap stream baud cal
- *            pzem replay fault reset test
+ *            pzem replay fault reset test nilm learn time kwh
  * Cách thử : nilm_uart.py cmd "<lệnh>"; nilm_uart.py fuzz (dòng rác, dòng quá dài) */
 #ifndef SVC_CLI_H
 #define SVC_CLI_H

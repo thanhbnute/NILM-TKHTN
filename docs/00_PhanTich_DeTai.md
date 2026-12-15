@@ -238,6 +238,9 @@ USART1 115200 8N1 (đổi được bằng lệnh `baud`, 9600–921600). Trên c
   `ERR <mã> <tên>`. Lệnh: `help ver stat [stk] reg meas raw cap stream on|off baud <n>
   cal [set kv ki k | save | default] pzem [on|off] replay fault reset test assert|hard|hang
   nilm [cls | run | add <tên> <dp> <dq> <dh3> | clr | reset | save] learn [<tên>]` (2 lệnh cuối thêm 14/12/2026).
+  Thêm 15/12/2026 (kWh và tiền điện): `time [<YYYY-MM-DD> <HH:MM:SS>]` (đọc hoặc đặt giờ RTC; `nilm_uart.py time` đặt theo
+  đồng hồ PC rồi đọc lại), `kwh [dev | save | reset]` (tổng tháng, từng thiết bị `tên:Wh:lần:đồng`, ghi trang 63, xóa số
+  liệu tháng), `pzem` có thêm `ewh=<Wh>`; `stat` có thêm `st_urg`, `vlf`, `vlq`, `rtc_err`.
   Dòng trả lời dài quá 399 ký tự (chỉ `stat` khi mọi bộ đếm rất lớn) bị cắt và kết thúc bằng `~` trước CR LF.
 - **Khung nhị phân**: `A5 5A | loại u8 | dài u16 LE | stt u16 LE | dữ liệu ≤ 256 B | CRC16-MODBUS LE`, CRC tính
   từ byte loại. Dòng lệnh chỉ có ASCII nên byte A5 luôn là đầu khung.

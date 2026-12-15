@@ -7,6 +7,7 @@ Lệnh con:
   capture [--csv F] [--png F] chụp 8 khung mẫu thô (lệnh "cap"), ghi CSV, vẽ dạng sóng (thay oscilloscope)
   replay [--case TÊN]        gửi các khung thử của dsp_ref.py, so từng bit kết quả của mạch với Python
   fuzz [--rounds N]          gửi rác (byte ngẫu nhiên, dòng dài, khung hỏng), rồi kiểm "ver" vẫn trả lời
+  time                       đặt giờ mạch theo đồng hồ PC, đọc lại; mã thoát 0 nếu lệch ≤ 2 s, 1 nếu sai
 
 Ví dụ: py -3.11 -I python/nilm_uart.py -p COM5 cmd ver "stat stk"
 """
@@ -15,6 +16,7 @@ from __future__ import annotations
 import argparse
 import collections
 import csv
+import datetime
 import random
 import re
 import sys
@@ -162,6 +164,22 @@ def fuzz(link: Link, rounds: int = 200, seed: int | None = None):
     return (r is not None and r.startswith("OK ver")), sent
 
 
+def set_time(link, now: datetime.datetime, wait_s: float = 1.5, sleep=time.sleep) -> tuple[bool, str]:
+    """Đặt giờ mạch = now (chính xác tới giây), chờ wait_s rồi đọc lại; đúng khi lệch ≤ 2 s so với now + wait_s.
+    Trả (đúng, dòng trả lời cuối); mạch không nhận lệnh đặt thì trả (False, trả lời) ngay, không chờ."""
+    r = link.command("time " + now.strftime("%Y-%m-%d %H:%M:%S")) or "(không trả lời)"
+    if not r.startswith("OK time set"):
+        return False, r
+    sleep(wait_s)
+    r = link.command("time") or "(không trả lời)"
+    m = re.search(r"OK time (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) ", r)
+    if not m:
+        return False, r
+    got = datetime.datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S")
+    want = now + datetime.timedelta(seconds=wait_s)
+    return abs((got - want).total_seconds()) <= 2.0, r
+
+
 # ---------------------------------------------------------------- lệnh con (cần cổng thật)
 
 def open_port(port: str, baud: int):
@@ -183,6 +201,12 @@ def do_cmd(a, link: Link) -> int:
         print(r if r is not None else f"(không trả lời: {line})")
         rc |= 0 if (r or "").startswith("OK ") else 1
     return rc
+
+
+def do_time(_a, link: Link) -> int:
+    ok, r = set_time(link, datetime.datetime.now().replace(microsecond=0))
+    print(r)
+    return 0 if ok else 1
 
 
 def do_stream(a, link: Link) -> int:
@@ -305,6 +329,7 @@ def main(argv=None) -> int:
     p = sub.add_parser("fuzz")
     p.add_argument("--rounds", type=int, default=200)
     p.add_argument("--seed", type=int)
+    sub.add_parser("time")
     a = ap.parse_args(argv)
     if a.cmd == "ports":
         return do_ports(a)
@@ -315,7 +340,7 @@ def main(argv=None) -> int:
         link = Link(ser)
         link.drain(0.1)
         return {"cmd": do_cmd, "stream": do_stream, "capture": do_capture, "replay": do_replay,
-                "fuzz": do_fuzz}[a.cmd](a, link)
+                "fuzz": do_fuzz, "time": do_time}[a.cmd](a, link)
     finally:
         ser.close()
 

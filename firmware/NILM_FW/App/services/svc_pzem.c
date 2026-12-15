@@ -20,6 +20,7 @@ static bool s_enabled;
 static bool s_have;
 static MeasFrame s_latest;
 static uint32_t s_t_ms;          /* bsp_sys_ms() lúc đọc được s_latest */
+static uint32_t s_ewh;           /* e_Wh của PZEM, chép cùng s_latest */
 static uint16_t s_seq;
 static svc_pzem_stats_t s_stats;
 static uint8_t s_rx[DEV_PZEM_REPLY_LEN + 7U];   /* dư vài byte: trả lời dài hơn vẫn nhận hết để báo lỗi */
@@ -81,6 +82,7 @@ static void pzem_poll(void)
     taskENTER_CRITICAL();
     s_latest = m;
     s_t_ms = now;
+    s_ewh = d.e_Wh;
     s_have = true;
     taskEXIT_CRITICAL();
     s_stats.ok++;
@@ -125,6 +127,15 @@ bool svc_pzem_latest(MeasFrame *m, uint32_t *age_ms)
     uint32_t t = s_t_ms;
     taskEXIT_CRITICAL();
     *age_ms = bsp_sys_ms() - t;
+    return have;
+}
+
+bool svc_pzem_energy(uint32_t *wh)
+{
+    taskENTER_CRITICAL();
+    bool have = s_have;
+    *wh = s_ewh;
+    taskEXIT_CRITICAL();
     return have;
 }
 
