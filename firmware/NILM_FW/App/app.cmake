@@ -41,6 +41,7 @@ set(APP_SRC_BSP
     ${APP_DIR}/bsp/bsp_flash.c
     ${APP_DIR}/bsp/bsp_i2c.c
     ${APP_DIR}/bsp/bsp_io.c
+    ${APP_DIR}/bsp/bsp_rtc.c
     ${APP_DIR}/bsp/bsp_sys.c
     ${APP_DIR}/bsp/bsp_uart.c
     ${APP_DIR}/bsp/bsp_wdg.c
