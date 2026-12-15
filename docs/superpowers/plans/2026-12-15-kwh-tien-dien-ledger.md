@@ -75,3 +75,5 @@ nhánh `nilm-kwh` tách từ `nilm-c` 2eb67b2. Task 11 (thử trên mạch) khô
 - Ruling: thêm 2 dòng `vl_trip`, `vl_qful` vào `stat` ở svc_cli.c — brief chỉ liệt kê svc_meas, nhưng quy tắc E2 đòi mọi bộ đếm lỗi hiện ở `stat` — nếu sai: không có (2 dòng, cùng nhóm dòng meas).
 - Ruling: test `dsp_vloss_arms_after_50_frames` đọc "thêm 50 khung" là 50 khung mới sau khung 50 V (khung 50 V chưa canh làm n_ok về 0) — brief không nói rõ 49 khung cũ có tính không — nếu sai: không có, luật arming đúng như brief.
 - Ghi chú Task 7: flash tăng 176 B (58.832 → 59.008), RAM tăng 16 B (19.048 → 19.064). Còn 2.432 B flash, 392 B RAM cho Task 8–9.
+- Ruling: cắt font 11x18 còn 14 ký tự " -.0123456789W" (người dùng chọn 15/12/2026 khi Task 8 vượt C4 168 B) — chỉ dòng P dùng font này; glyph giữ nguyên từng byte, có test so với bản gốc — nếu sai: ký tự khác vẽ bằng 11x18 sẽ hiện ô trống.
+- Ghi chú Task 8a: flash (Release, đã gồm lệnh Task 8) 61.608 → 58.796 B, giảm 2.812 B; RAM 19.064 không đổi. host_test ALL PASS 91 test.

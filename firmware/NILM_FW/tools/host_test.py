@@ -30,10 +30,10 @@ TESTS = FW / "tests" / "host"
 OUT = FW / "build" / "host"
 FLAGS = ["-std=gnu11", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-Wconversion", "-Wsign-conversion",
          "-Wshadow", "-Wno-unused-function", "-fsanitize=undefined", "-fsanitize-undefined-trap-on-error",
-         "-DHOST_TEST"]
+         "-DHOST_TEST", "-DSSD1306_INCLUDE_FONT_11x18"]
 INCLUDES = ["config", "common", "dsp", "nilm", "devices", "bsp", "third_party/ssd1306_fonts"]
 # Nguồn App/ đem thử: mọi .c của common, dsp, nilm; hai driver thiết bị; font.
-APP_SOURCES = ["common/*.c", "dsp/*.c", "nilm/*.c", "devices/dev_ssd1306.c", "devices/dev_pzem.c",
+APP_SOURCES = ["common/*.c", "dsp/*.c", "nilm/*.c", "devices/dev_ssd1306.c", "devices/dev_font11.c", "devices/dev_pzem.c",
                "third_party/ssd1306_fonts/ssd1306_fonts.c"]
 TEST_RE = re.compile(r"^TEST\((\w+)\)", re.M)
 
