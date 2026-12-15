@@ -1,18 +1,28 @@
-/* svc_ui.h — Vòng lặp T_UI: vẽ OLED mỗi UI_PERIOD_MS, nút Chọn đổi trang (TONG → THIET BI 1…n → Khac → CHAN DOAN → HE THONG → TONG)
+/* svc_ui.h — Vòng lặp T_UI: đọc 2 nút Học/Chọn, vẽ OLED; Chọn đổi trang (TONG → THIET BI 1…n → Khac → CHAN DOAN → HE THONG → TONG),
+ *            Học vào chế độ học (CHỌN TÊN → LẤY MẪU), giữ nút 5 s xóa kWh hoặc tập học
  * Lớp      : services
  * Vào/Ra   : vào MeasFrame (svc_meas, svc_pzem), ảnh chụp sự kiện gần nhất và lượt học (svc_nilm_view), tên lớp
- *            (svc_nilm_class), kWh và tiền (svc_energy_sum, svc_energy_dev), bộ đếm các service, cờ nút Chọn (ngắt
- *            EXTI qua bsp_io; Chọn đi hết vòng TONG → thiết bị 0…n−1 → Khac → CHAN DOAN → HE THONG, n = 0 thì chỉ
- *            "CHUA HOC"; không còn thao tác giữ nút để về TONG);
- *            ra khung hình 1 KB gửi qua dev_ssd1306. Chữ trên màn không dấu (font ASCII)
+ *            (svc_nilm_class), kWh và tiền (svc_energy_sum, svc_energy_dev), bộ đếm các service, mức 2 nút (bsp_io;
+ *            cờ ngắt EXTI chỉ đánh thức T_UI), thao tác nút đã nhận dạng (ui_btn);
+ *            ra khung hình 1 KB gửi qua dev_ssd1306, và các lệnh ghi: svc_energy_reset_month (giữ Chọn 5 s),
+ *            svc_nilm_clear + svc_storage_request_save_nilm (giữ 2 nút 5 s), svc_nilm_learn (chọn tên, lấy mẫu) và
+ *            svc_storage_request_save_nilm (xong LẤY MẪU khi đã học được mẫu). Chữ trên màn không dấu (font ASCII)
  * Gọi từ   : T_UI (task); ngắt EXTI15_10 (qua bsp_io, chỉ đặt cờ); T_Comm (stats)
- * Dùng chung: chỉ đọc số liệu service qua các hàm …_latest, …_stats, svc_nilm_view/class, svc_energy_sum/dev (khóa mutex NILM ≤ 50 ms);
- *            s_stats từng trường 32 bit đọc không khóa
- * Lỗi      : OLED không trả lời → oled_errors++, máy vẫn đo; thử gỡ kẹt bus và khởi tạo lại mỗi UI_OLED_RETRY_MS.
+ * Dùng chung: T_UI không chỉ đọc: ngoài các hàm đọc …_latest, …_stats, svc_nilm_view/class, svc_energy_sum/dev (khóa mutex
+ *            NILM ≤ 50 ms) còn gọi các hàm ghi nêu ở Vào/Ra (mỗi hàm tự khóa mutex của service đó, T_UI không xóa flash: F3);
+ *            nhịp thức mỗi UI_PERIOD_MS, còn nút đè thì mỗi UI_BTN_POLL_MS; s_stats từng trường 32 bit đọc không khóa
+ * Lỗi      : OLED không trả lời → oled_errors++, máy vẫn đo (nút và việc xóa vẫn chạy); thử gỡ kẹt bus và khởi tạo lại mỗi UI_OLED_RETRY_MS.
  *            Dòng cuối trang TONG đổi thành thanh cảnh báo đảo màu: LOI ADC, MAT AP, CHAM BIEN ADC,
- *            CAL MAC DINH, MAT PZEM (theo thứ tự ưu tiên). Trang THIET BI không lấy được khóa NILM → "THIET BI  BAN" (lớp vừa xóa bằng "nilm clr" → vẽ như Khac); trang TONG khi đó coi như chưa có giờ, chưa có giá
- * Hằng số  : UI_PERIOD_MS, UI_OLED_RETRY_MS, UI_BTN_DEBOUNCE_MS, PZEM_STALE_MS
- * Cách thử : nhìn OLED; rút dây OLED khi đang chạy rồi cắm lại (≤ 5 s phải hiện lại); bấm Chọn đổi trang */
+ *            CAL MAC DINH, MAT PZEM (theo thứ tự ưu tiên). Thanh đếm ngược "GIU <s>s: XOA kWh|HOC" và thông báo
+ *            "DA XOA kWh|HOC", "LOI <lỗi>" đè lên dòng cuối mọi trang trong UI_MSG_MS. Học: "DA DU 6 TB" khi đã đủ 6 lớp
+ *            mà tên mới; "KHONG HOC DUOC" khi học lỗi. Trang THIET BI không lấy được khóa NILM → "THIET BI  BAN"
+ *            (lớp vừa xóa bằng "nilm clr" → vẽ như Khac); trang TONG khi đó coi như chưa có giờ, chưa có giá.
+ *            Khởi động mà nút đang bị đè (kẹt, chạm mass) không tính là giữ: phải thấy cả 2 nút nhả một lần
+ * Hằng số  : UI_PERIOD_MS, UI_BTN_HOLD_START_MS, UI_BTN_HOLD_MS, UI_BTN_POLL_MS, UI_MSG_MS, UI_PICK_TIMEOUT_MS
+ *            (UI_BTN_DEBOUNCE_MS do ui_btn dùng; UI_OLED_RETRY_MS, PZEM_STALE_MS)
+ * Cách thử : nhìn OLED; rút dây OLED khi đang chạy rồi cắm lại (≤ 5 s phải hiện lại); bấm Chọn đổi trang;
+ *            giữ Chọn 5 s (thanh đếm ngược rồi "DA XOA kWh"); giữ Học+Chọn 5 s ("DA XOA HOC"); bấm Học, chọn tên bằng Chọn,
+ *            chốt bằng Học, bật thiết bị rồi bấm Học thêm mẫu, Chọn để xong; để yên 30 s ở CHỌN TÊN thì tự về màn thường */
 #ifndef SVC_UI_H
 #define SVC_UI_H
 

@@ -1,5 +1,7 @@
 # Thiết kế: học thiết bị và xóa dữ liệu bằng nút (firmware v1.2, FR4)
 
+- Cập nhật: đã làm, xem sổ `docs/superpowers/plans/2026-12-15-hoc-bang-nut-ledger.md`. Người dùng quyết định ngày 16/12/2026:
+  cắt font 7x10 còn 44 ký tự (hết flash).
 - Ngày: 15/12/2026. Làm tiếp trên nhánh `nilm-kwh` (sau v1.1 kWh, HEAD 5d4c87d).
 - Người dùng duyệt từng phần trong hội thoại 15/12/2026, rồi nói "làm":
   - học bằng nút, tên chọn từ danh sách có sẵn (cách A);

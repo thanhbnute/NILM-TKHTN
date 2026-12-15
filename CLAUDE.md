@@ -74,7 +74,8 @@ Giao diện gồm OLED và 2 nút.
 
 **Giao diện, lưu giờ, giao tiếp**
 - OLED SSD1306 0,96" I2C, nối bằng dây dupont vào header 4 chân, vì mỗi module xếp chân một kiểu.
-- 2 nút Học và Chọn.
+- 2 nút Học và Chọn. Bấm nhanh Chọn đổi trang, bấm nhanh Học vào chế độ học. Giữ Chọn 5 s xóa kWh;
+  giữ cả 2 nút 5 s xóa tập học (đếm ngược trên OLED).
 - Pin CR2032 trên đế xuyên lỗ hàn thẳng lên mạch (BT1, khoảng chân 20,6 mm, đo đế thật trước khi ủi) nối vào VBAT
   để giữ RTC (chốt 5/12/2026, thay đế có dây).
 - Header UART để thu dữ liệu và header PZEM.
@@ -98,7 +99,9 @@ Giao diện gồm OLED và 2 nút.
 - Thư viện:
   - HAL/LL của ST, FreeRTOS (CMSIS-RTOS v2), driver SSD1306 nhẹ (stm32-ssd1306).
   - Font 11x18 đã cắt còn 14 ký tự `" -.0123456789W"` (15/12/2026, hết flash), chỉ dùng cho dòng công suất OLED.
-    Chữ khác vẽ bằng 11x18 sẽ hiện ô trống: dùng 6x8 hoặc 7x10.
+    Chữ khác vẽ bằng 11x18 sẽ hiện ô trống: dùng 6x8.
+  - Font 7x10 cũng đã cắt còn 44 ký tự (16/12/2026, hết flash), chỉ dùng cho tên thiết bị, "Khac" và "CHUA HOC".
+    Chữ khác phải dùng 6x8.
   - Driver Modbus-RTU cho PZEM tự viết. DSP và NILM tự viết.
 - Lấy mẫu:
   - TIM3 TRGO 3.200 Hz kích ADC1+ADC2 ở chế độ dual simultaneous.
@@ -138,6 +141,7 @@ Giao diện gồm OLED và 2 nút.
 - kNN:
   - Có ngưỡng loại bỏ: quá ngưỡng thì báo "không xác định".
   - Thử tổ hợp 2 thiết bị (nếu kịp).
+  - Học trên máy: tối đa 6 thiết bị × 10 mẫu. Đường nạp từ PC vẫn cho 8 lớp, 64 mẫu.
   - Ghép cặp sự kiện bật–tắt để cộng kWh.
 - Viết và tinh chỉnh bằng Python trên dữ liệu thu qua UART TRƯỚC, rồi mới chuyển sang C.
   Mô hình Python là đặc tả thực thi được (Lecture 03, slide 89–92).
