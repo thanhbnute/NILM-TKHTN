@@ -1,6 +1,7 @@
 /* svc_ui.c — T_UI: các trang OLED 128×64 theo docs/oled 01–03 (bản vẽ 15/12/2026): TONG (giờ, P, V/I/PF, kWh hôm nay,
  * kWh và tiền tháng), THIET BI (từng lớp đã học rồi "Khac"), CHAN DOAN, HE THONG. Chưa có giờ thì đầu trang ghi thời
- * gian chạy; chưa có giá thì thay tiền bằng "gia?". */
+ * gian chạy; chưa có giá thì thay tiền bằng "gia?". Nút (ui_btn): bấm nhanh Chọn đổi trang; giữ Chọn 5 s xóa kWh tháng;
+ * giữ 2 nút 5 s xóa tập học. Lúc giữ, thanh đảo màu ở y 55 đếm ngược; xong thì báo "DA XOA …" hoặc "LOI …" 2 s. */
 #include "svc_ui.h"
 
 #include <stdbool.h>
@@ -28,6 +29,7 @@
 #include "svc_nilm.h"
 #include "svc_pzem.h"
 #include "svc_storage.h"
+#include "ui_btn.h"
 
 #define PAGE_TONG   0U
 #define PAGE_DEV    1U
@@ -35,16 +37,19 @@
 #define PAGE_SYS    3U
 #define PAGE_COUNT  4U
 
-#define FLAGS_ERR   0x80000000U
 #define BTN_FLAG(b) (1U << (b))
-#define BTN_SETTLE_MS 20U         /* chờ hết dội phím rồi mới đọc mức chân */
 #define LINE_MAX_CH 21U           /* một dòng font 6x8 tối đa 21 ký tự */
 #define MEAS_STALE_MS 200U        /* khung đo cũ hơn 10 chu kỳ → coi như ADC không chạy */
 
 static osThreadId_t s_tid;
 static svc_ui_stats_t s_stats;
 static uint32_t s_retry_at;
-static uint32_t s_last_press;
+static ui_btn_t s_btn;    /* thao tác nút (chỉ T_UI dùng) */
+static struct {
+    const char *pre;      /* thông báo đang hiện là pre + s (chuỗi hằng) */
+    const char *s;        /* NULL = không có */
+    uint32_t t;           /* mốc ms lúc bắt đầu hiện */
+} s_msg;
 static uint8_t s_dev;     /* chỉ số trang thiết bị đang xem (≥ s_n: trang Khac) */
 static uint8_t s_n;       /* số lớp đã học thấy lần cuối (giữ số cũ khi khóa quá hạn) */
 
@@ -104,6 +109,13 @@ static void header_bar(const char *s)
 {
     dev_ssd1306_fill(0, 0, (uint8_t)(DEV_SSD1306_WIDTH - 1U), 8, true);
     (void)dev_ssd1306_text(1, 0, s, (uint8_t)DEV_FONT_6X8, true); /* vị trí cuối chữ không cần */
+}
+
+/* Thanh dòng cuối đảo màu (y 54–63), chữ 6x8 căn giữa ở y 55: cảnh báo, đang học, đếm ngược giữ nút, thông báo */
+static void foot_bar(const char *s)
+{
+    dev_ssd1306_fill(0, 54, (uint8_t)(DEV_SSD1306_WIDTH - 1U), (uint8_t)(DEV_SSD1306_HEIGHT - 1U), true);
+    text_center(55, s, (uint8_t)DEV_FONT_6X8, true);
 }
 
 /* Cảnh báo cần hiện (NULL nếu không có), theo thứ tự ưu tiên */
@@ -172,8 +184,7 @@ static bool learn_bar(const svc_nilm_view_t *v)
     fmt_char(&f, ' ');
     fmt_u32(&f, (v->learn_left_ms + 999U) / 1000U);
     fmt_char(&f, 's');
-    dev_ssd1306_fill(0, 54, (uint8_t)(DEV_SSD1306_WIDTH - 1U), (uint8_t)(DEV_SSD1306_HEIGHT - 1U), true);
-    text_center(55, b, (uint8_t)DEV_FONT_6X8, true);
+    foot_bar(b);
     return true;
 }
 
@@ -213,8 +224,7 @@ APP_NOINLINE static void tong_foot(const MeasFrame *m, const svc_energy_sum_t *s
 {
     const char *w = warning_text(m);
     if (w != NULL) {
-        dev_ssd1306_fill(0, 54, (uint8_t)(DEV_SSD1306_WIDTH - 1U), (uint8_t)(DEV_SSD1306_HEIGHT - 1U), true);
-        text_center(55, w, (uint8_t)DEV_FONT_6X8, true);
+        foot_bar(w);
         return;
     }
     svc_nilm_view_t v;
@@ -581,30 +591,81 @@ static void oled_retry(uint32_t now)
     }
 }
 
-/* Xử lý cờ nút: chờ hết dội rồi đọc lại mức chân, bỏ lần bấm quá gần lần trước */
-static void handle_buttons(uint32_t fl)
+/* Hiện thông báo s ở thanh dòng cuối trong UI_MSG_MS, đè lên mọi trang. s là chuỗi hằng (chỉ giữ con trỏ),
+ * ≤ 21 ký tự (dài hơn thì cắt) */
+static void ui_msg(const char *s)
 {
-    if ((fl & FLAGS_ERR) != 0U || (fl & BTN_FLAG(BSP_BTN_SELECT)) == 0U) {
-        return;   /* nút Học: bản v1 chưa có NILM, chưa dùng */
-    }
-    osDelay(BTN_SETTLE_MS);
-    uint32_t now = bsp_sys_ms();
-    if (bsp_io_btn_down((uint8_t)BSP_BTN_SELECT) && (now - s_last_press) >= UI_BTN_DEBOUNCE_MS) {
-        s_last_press = now;
+    s_msg.pre = "";
+    s_msg.s = s;
+    s_msg.t = bsp_sys_ms();
+}
+
+/* Báo kết quả thao tác what (chuỗi hằng): APP_OK → "DA <what>", lỗi → "LOI <tên lỗi>" (dài nhất "LOI TIMEOUT") */
+static void ui_result(app_err_t e, const char *what)
+{
+    ui_msg((e == APP_OK) ? what : app_err_str(e));
+    s_msg.pre = (e == APP_OK) ? "DA " : "LOI ";
+}
+
+/* Một nhịp nút, gọi mỗi lần T_UI thức kể cả khi OLED lỗi (learn/sel: mức chân, true = đang đè). ui_btn nhận thao
+ * tác (chống dội, bỏ lúc nhả sau khi giữ, bỏ nút kẹt lúc khởi động). Bấm nhanh Chọn đổi trang; giữ Chọn 5 s xóa kWh
+ * tháng (như "kwh reset"); giữ 2 nút 5 s xóa tập học rồi xin T_Storage ghi trang 62 (như "nilm clr" + "nilm save").
+ * Trả hành động; bấm nhanh Học chưa dùng (màn học dùng sau) */
+static ui_btn_act_t handle_buttons(bool learn, bool sel, uint32_t now)
+{
+    ui_btn_act_t a = ui_btn_step(&s_btn, learn, sel, now);
+    if (a == UI_BTN_SHORT_LEARN || a == UI_BTN_SHORT_SELECT) {
         s_stats.presses++;
+    }
+    if (a == UI_BTN_SHORT_SELECT) {
         if (s_stats.page == PAGE_DEV && s_dev < s_n) {
             s_dev++;   /* thiết bị kế; sau thiết bị cuối là Khac (s_dev = s_n) */
         } else {
             s_stats.page = (uint8_t)((s_stats.page + 1U) % PAGE_COUNT);
             s_dev = 0U;
         }
+    } else if (a == UI_BTN_ERASE_KWH) {
+        ui_result(svc_energy_reset_month(), "XOA kWh");   /* "DA XOA kWh" */
+    } else if (a == UI_BTN_ERASE_LEARN) {
+        app_err_t e = svc_nilm_clear();
+        if (e == APP_OK) {
+            e = svc_storage_request_save_nilm();
+        }
+        ui_result(e, "XOA HOC");   /* "DA XOA HOC" */
     }
+    return a;
+}
+
+/* Đè lên dòng cuối của mọi trang: đang giữ nút → "GIU <s>s: XOA kWh|HOC"; không thì thông báo còn hạn.
+ * Đọc giờ mới (không dùng mốc đầu vòng): thông báo vừa đặt trong vòng này có s_msg.t muộn hơn mốc đó */
+APP_NOINLINE static void draw_overlay(void)
+{
+    const uint32_t now = bsp_sys_ms();
+    char b[LINE_MAX_CH + 1U];
+    fmt_t f;
+    fmt_init(&f, b, (uint16_t)sizeof b);
+    uint8_t left = 0;
+    ui_hold_t h = ui_btn_hold(&s_btn, now, &left);
+    if (h != UI_HOLD_NONE) {
+        fmt_str(&f, "GIU ");
+        fmt_u32(&f, left);
+        fmt_str(&f, "s: ");
+        fmt_str(&f, (h == UI_HOLD_KWH) ? "XOA kWh" : "XOA HOC");   /* cùng chuỗi với "DA XOA …" */
+    } else if (s_msg.s != NULL && (uint32_t)(now - s_msg.t) < UI_MSG_MS) {
+        fmt_str(&f, s_msg.pre);
+        fmt_str(&f, s_msg.s);
+    } else {
+        s_msg.s = NULL;   /* hết hạn: bỏ hẳn, để mốc ms quay vòng (49 ngày) không làm hiện lại */
+        return;
+    }
+    foot_bar(b);
 }
 
 void svc_ui_task(void *arg)
 {
     (void)arg;
     s_tid = osThreadGetId();
+    ui_btn_init(&s_btn);   /* chờ thấy 2 nút cùng nhả: nút kẹt lúc khởi động không bao giờ xóa */
     bsp_io_set_btn_callback(ui_btn_cb);
     if (dev_ssd1306_init() == APP_OK) {
         s_stats.oled_ok = 1U;
@@ -612,12 +673,16 @@ void svc_ui_task(void *arg)
         s_stats.oled_errors++;
         s_retry_at = bsp_sys_ms() + UI_OLED_RETRY_MS;
     }
+    uint32_t wait = UI_PERIOD_MS;
     for (;;) {
         alive_beat((uint8_t)APP_TASK_UI);
-        uint32_t fl = osThreadFlagsWait(BTN_FLAG(BSP_BTN_LEARN) | BTN_FLAG(BSP_BTN_SELECT), osFlagsWaitAny,
-                                        UI_PERIOD_MS);
-        handle_buttons(fl);
+        /* Cờ EXTI (cạnh xuống) chỉ để thức ngay lúc đè; còn nút đè thì đọc mức mỗi UI_BTN_POLL_MS để thấy lúc nhả */
+        (void)osThreadFlagsWait(BTN_FLAG(BSP_BTN_LEARN) | BTN_FLAG(BSP_BTN_SELECT), osFlagsWaitAny, wait); /* hết giờ là bình thường */
         uint32_t now = bsp_sys_ms();
+        const bool learn = bsp_io_btn_down((uint8_t)BSP_BTN_LEARN);
+        const bool sel = bsp_io_btn_down((uint8_t)BSP_BTN_SELECT);
+        (void)handle_buttons(learn, sel, now); /* hành động đã làm xong bên trong; bấm nhanh Học chưa dùng */
+        wait = (learn || sel) ? UI_BTN_POLL_MS : UI_PERIOD_MS;
         oled_retry(now);
         if (s_stats.oled_ok == 0U) {
             continue;
@@ -632,6 +697,7 @@ void svc_ui_task(void *arg)
         } else {
             draw_sys();
         }
+        draw_overlay();
         if (dev_ssd1306_flush() != APP_OK) {
             s_stats.oled_ok = 0U;
             s_stats.oled_errors++;

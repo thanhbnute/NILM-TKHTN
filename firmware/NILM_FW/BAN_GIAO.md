@@ -7,8 +7,8 @@ Quy tắc và cách đọc: `docs/04_QuyTac_Firmware.md`.
 
 ```
 size_report: Debug/NILM_FW.elf
-  Flash:  60404 / 61440 B (98.3 %), kết thúc 0x0800EBF4 (vùng lưu trữ từ 0x0800F000)
-  RAM  :  19072 / 19456 B (98.0 %): .data 20, .bss 18020, ._user_heap_stack 1028
+  Flash:  60960 / 61440 B (99.2 %), kết thúc 0x0800EE20 (vùng lưu trữ từ 0x0800F000)
+  RAM  :  19088 / 19456 B (98.1 %): .data 20, .bss 18036, ._user_heap_stack 1028
 PASS
 ```
 
@@ -1052,6 +1052,7 @@ Tổng ngăn xếp task: 4608 B.
 | `UI_BTN_HOLD_START_MS` | `1000U` | giữ từ mốc này thì không còn là bấm nhanh, bắt đầu đếm ngược |
 | `UI_BTN_HOLD_MS` | `5000U` | giữ đủ khoảng này thì xóa (kWh hoặc tập học) |
 | `UI_BTN_POLL_MS` | `50U` | nhịp T_UI khi đang có nút đè |
+| `UI_MSG_MS` | `2000U` | thông báo ngắn trên OLED (DA XOA kWh, LOI …) hiện trong khoảng này |
 | `UI_OLED_FLIP_X` | `0U` | 1: lật cột (lệnh 0xA1), 0: không (0xA0). Chữ soi gương trái–phải: đổi giá trị này |
 | `UI_OLED_FLIP_Y` | `0U         /* 1: quét hàng ngược (0xC8), 0: xuôi (0xC0). Chữ lộn trên–dưới: đổi giá trị này;` |  |
 | `PZEM_REPLY_TIMEOUT_MS` | `200U` | chờ PZEM trả lời (25 B ở 9600 baud ≈ 26 ms) |
