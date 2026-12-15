@@ -58,6 +58,7 @@ set(APP_SRC_NILM
     ${APP_DIR}/nilm/nilm_core.c
     ${APP_DIR}/nilm/nilm_dec.c
     ${APP_DIR}/nilm/nilm_det.c
+    ${APP_DIR}/nilm/nilm_energy.c
     ${APP_DIR}/nilm/nilm_knn.c
     ${APP_DIR}/nilm/nilm_train.c
 )

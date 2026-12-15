@@ -47,6 +47,7 @@ PASS
 | nilm | `nilm_core.h` | Ghép Detector với kNN: thiết bị đang chạy, mức nền, nguồn xung, học từ sự kiện bật kế tiếp | svc_nilm (T_NILM) và test; bản Python: Nilm trong python/nilm_ref.py (phần học chỉ có ở bản C) | nilm_core_t, nilm_knn_t, nilm_train_t do bên gọi giữ (svc_nilm giữ sau mutex) |
 | nilm | `nilm_dec.h` | Decimator: 5 MeasFrame VALID liên tiếp → 1 mẫu 10 Hz (Q đã hiệu chỉnh theo tần số) | nilm_core (và test); bản Python: Decimator trong python/nilm_ref.py | trạng thái nằm trong nilm_dec_t do bên gọi giữ |
 | nilm | `nilm_det.h` | Phát hiện sự kiện bật/tắt: so trung vị 1 s trước QUÁ_ĐỘ với trung vị 1 s khi đã ổn định | nilm_core (và test); bản Python: Detector trong python/nilm_ref.py (FSM docs/00 B3.2) | trạng thái nằm trong nilm_det_t do bên gọi giữ |
+| nilm | `nilm_energy.h` | Cộng điện năng theo từng thiết bị đã học: chia P, sang ngày/tháng, gắn tập học, đóng gói 54 B | svc_energy (T_NILM, dưới mutex NILM) và test; bản Python: python/energy_ref.py (khớp từng bit) | nilm_energy_t do bên gọi giữ; hàm thuần, không biến tĩnh, không HAL/RTOS |
 | nilm | `nilm_knn.h` | kNN (k = 3) trên z-score × 256 của (\|ΔP\|, \|ΔQ\|, \|Δh3\|), ngưỡng loại bỏ chung và theo lớp | nilm_core (và test); bản Python: Knn trong python/nilm_ref.py | nilm_knn_t do bên gọi giữ; phải fit lại mỗi khi tập học đổi (classify trả -1 nếu n lệch) |
 | nilm | `nilm_train.h` | Tập học NILM: ≤ 64 mẫu (\|ΔP\|, \|ΔQ\|, \|Δh3\| kiểu u16) của ≤ 8 lớp có tên; ảnh 612 B để lưu flash | nilm_knn, nilm_core; svc_nilm (lệnh CLI, nạp/lưu trang flash 62) | struct do bên gọi giữ (svc_nilm giữ sau mutex) |
 | devices | `dev_pzem.h` | Giao thức Modbus-RTU của PZEM-004T v3: tạo gói hỏi 10 thanh ghi, giải gói trả lời 25 B | svc_pzem (T_Pzem, mỗi PZEM_PERIOD_MS) | không có trạng thái |
@@ -573,6 +574,30 @@ Hàm public:
 - `bool nilm_det_push(nilm_det_t *d, const nilm_sample_t *s, nilm_event_t *ev);` — Nhận một mẫu 10 Hz; true khi vừa xác nhận một sự kiện (|ΔP| ≥ NILM_EV_MIN_DW hoặc |Δh3| ≥ NILM_EV_MIN_H3), lúc đó *ev hợp lệ
 - `bool nilm_det_level(const nilm_det_t *d, nilm_lvl_t *lvl);` — Trung vị (P, Q, h3) hiện tại; false khi đang QUÁ_ĐỘ hoặc chưa đủ 1 s lịch sử
 
+### `App/nilm/nilm_energy.h` — Cộng điện năng theo từng thiết bị đã học: chia P, sang ngày/tháng, gắn tập học, đóng gói 54 B
+
+- **Lớp:** nilm
+- **Vào/Ra:** khung đo (P) + danh sách thiết bị đang chạy (lớp, mức) → Wh tháng, hôm nay, từng lớp; "Khác" = tổng − các lớp
+- **Gọi từ:** svc_energy (T_NILM, dưới mutex NILM) và test; bản Python: python/energy_ref.py (khớp từng bit)
+- **Dùng chung:** nilm_energy_t do bên gọi giữ; hàm thuần, không biến tĩnh, không HAL/RTOS
+- **Lỗi:** nilm_energy_unpack trả APP_ERR_RANGE nếu bản đọc từ flash sai dải (E5), khi đó e giữ nguyên
+- **Hằng số:** KWH_DT_MAX_MS, KWH_P_MAX_DW, KWH_BIND_WAIT_S (app_config.h); NILM_WH_UNITS, NILM_ENERGY_REC_LEN
+- **Cách thử:** test_energy.c (nilm_vec_energy: mọi bước khớp energy_vectors.txt do energy_ref.py sinh)
+
+Hàm public:
+
+- `void nilm_energy_init(nilm_energy_t *e);` — Xóa hết về 0 (kỳ chưa biết, chưa gắn tập học)
+- `void nilm_energy_frame(nilm_energy_t *e, const MeasFrame *m, const nilm_run_t *run, uint8_t n_run);` — Một khung đo. Khung không VALID hoặc STALE tính P = 0; Δt kẹp ≤ KWH_DT_MAX_MS (khung đầu: 0). run/n_run: thiết bị đang chạy (cls, mức = p_dW); mục có cls ngoài 0…7 bị bỏ; n_run kẹp ≤ NILM_CLASS_MAX.
+- `void nilm_energy_on(nilm_energy_t *e, uint8_t act, int8_t cls);` — Đếm số lần bật của lớp cls khi act = NILM_ACT_ON (bỏ qua khi đang chờ gắn tập học)
+- `uint8_t nilm_energy_date(nilm_energy_t *e, uint16_t yymm, uint8_t dd);` — Báo ngày giờ hiện tại (yymm = năm%100·100 + tháng). Trả NILM_DATE_*
+- `uint8_t nilm_energy_bind(nilm_energy_t *e, const nilm_train_t *t);` — Gắn tập học (gọi mỗi giây): tên lớp đổi → xóa kWh từng thiết bị; n_cls kẹp ≤ 8. Trả NILM_BIND_*
+- `uint16_t nilm_energy_name_crc(const nilm_train_t *t, uint8_t n);` — CRC16-MODBUS của n tên, mỗi tên đệm 0 đủ NILM_NAME_LEN byte; n = 0 → 0xFFFF
+- `uint32_t nilm_energy_other_wh(const nilm_energy_t *e, uint8_t n_cls);` — "Khác" (Wh) = tổng − các lớp trong min(n_cls, n_bind, 8) lớp đầu; không âm
+- `void nilm_energy_reset(nilm_energy_t *e, uint16_t yymm, uint8_t dd, bool has_time);` — Xóa kWh (tổng, hôm nay, từng lớp, số lần bật); có giờ thì nhận kỳ mới, không thì giữ kỳ cũ
+- `void nilm_energy_pack(const nilm_energy_t *e, uint8_t out[NILM_ENERGY_REC_LEN]);` — Đóng gói 54 B little-endian: total, day, cls[8] (u32), yymm, bind_crc (u16), dd, n_bind, n_on[8]
+- `bool nilm_energy_valid(const uint8_t in[NILM_ENERGY_REC_LEN]);` — Bản đọc từ flash hợp lệ: kỳ (0,0) hoặc năm 26…99, tháng 1…12, ngày 1…31; n_bind ≤ 8
+- `APP_MUST_CHECK app_err_t nilm_energy_unpack(nilm_energy_t *e, const uint8_t in[NILM_ENERGY_REC_LEN]);` — Nạp từ bản đã lưu (phần còn lại về 0). APP_ERR_RANGE nếu !valid, khi đó e giữ nguyên
+
 ### `App/nilm/nilm_knn.h` — kNN (k = 3) trên z-score × 256 của (|ΔP|, |ΔQ|, |Δh3|), ngưỡng loại bỏ chung và theo lớp
 
 - **Lớp:** nilm
@@ -936,6 +961,9 @@ Tổng ngăn xếp task: 4608 B.
 | `NILM_TRAIN_MAX` | `64U` | tập học tối đa 64 mẫu … |
 | `NILM_CLASS_MAX` | `8U` | … 8 lớp … |
 | `NILM_NAME_LEN` | `12U` | … tên ≤ 11 ký tự [a-z0-9_] + '\0' |
+| `KWH_DT_MAX_MS` | `2000U` | khoảng giữa 2 khung kẹp ở đây (mất khung, quay vòng ms) |
+| `KWH_P_MAX_DW` | `65535` | P và mức từng thiết bị kẹp ở đây (6,5535 kW; P·Δt ≤ 65.535 × 2.000 vừa u32) |
+| `KWH_BIND_WAIT_S` | `30U` | tập học ít lớp hơn lúc đã gắn: chờ chừng này giây rồi gắn lại (xóa kWh từng thiết bị) |
 | `NILM_QUEUE_DEPTH` | `4U` | hàng đợi qMeas T_Measure → T_NILM: 4 khung = 80 ms |
 | `NILM_WAIT_MS` | `100U` | T_NILM chờ khung tối đa chừng này rồi báo sống |
 | `NILM_LOCK_MS` | `50U` | chờ mutex NILM tối đa (T_NILM quá hạn thì bỏ khung) |

@@ -87,6 +87,11 @@
 #define NILM_CLASS_MAX          8U      /* … 8 lớp … */
 #define NILM_NAME_LEN           12U     /* … tên ≤ 11 ký tự [a-z0-9_] + '\0' */
 
+/* ---- kWh và tiền điện (nilm_energy) */
+#define KWH_DT_MAX_MS           2000U   /* khoảng giữa 2 khung kẹp ở đây (mất khung, quay vòng ms) */
+#define KWH_P_MAX_DW            65535   /* P và mức từng thiết bị kẹp ở đây (6,5535 kW; P·Δt ≤ 65.535 × 2.000 vừa u32) */
+#define KWH_BIND_WAIT_S         30U     /* tập học ít lớp hơn lúc đã gắn: chờ chừng này giây rồi gắn lại (xóa kWh từng thiết bị) */
+
 /* ---- NILM: task T_NILM (svc_nilm) */
 #define NILM_QUEUE_DEPTH        4U      /* hàng đợi qMeas T_Measure → T_NILM: 4 khung = 80 ms */
 #define NILM_WAIT_MS            100U    /* T_NILM chờ khung tối đa chừng này rồi báo sống */
