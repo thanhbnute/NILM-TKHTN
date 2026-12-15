@@ -98,3 +98,49 @@ nhánh `nilm-kwh` tách từ `nilm-c` 2eb67b2. Task 11 (thử trên mạch) khô
   3. Không có giờ/đổi tháng: `test_date_adopt_day_month`, `test_reset_keeps_period_without_time` (test_energy_ref.py), `test_set_time_stops_on_err` (test_uart.py). Còn lại cho Task 11: chạy khi RTC OFF/START, `time` báo ERR STATE, thử đặt giờ 23:59:50 cuối tháng (tùy chọn); LSE và pin chưa xác nhận.
   4. Khung không đều: `test_dt_clamped_and_wraps`, `test_invalid_or_stale_frame_counts_zero` và vector chuỗi ngẫu nhiên có khung hở. Còn lại cho Task 11: mất khung thật khi T_Storage xóa flash (`nilm_drop`, độ lệch kWh so PZEM trong 2 giờ).
   5. P/mức bất thường: `test_split_scales_when_levels_exceed_p`, `test_frame_clamps_extremes`, vector `bien`, UBSan trap trong host_test. Còn lại cho Task 11: đo `stat stk` để xác nhận ngăn xếp ≥ 25 % (T_Storage ước 264/512 B, T_NILM 488/768 B từ .ci); P âm (CT ngược) chỉ thử được trên mạch.
+
+## Rà cuối toàn nhánh (15/12/2026)
+
+- Rà 2eb67b2..c716cc8 bằng Opus. Fable 5.2 cần usage credits mà tài khoản chưa bật, nên người dùng chọn Opus. Kết luận: **With fixes**, 0 Critical, 2 Important, 10 Minor. Các Ruling ở trên đều hợp lý, không cái nào cần đảo lại.
+- 5 mục Review Focus đều đạt như mong đợi, trừ mục 1 (xem I1).
+- Báo cáo đầy đủ ở `.superpowers/sdd/2026-12-15-kwh-tien-dien/final-review-report.md`. Thư mục này git bỏ qua, nên các điểm chính được chép lại dưới đây.
+- Trạng thái: **chưa sửa**. I1 và I2 làm đổi spec, nên chờ người dùng quyết rồi mới sửa một đợt.
+
+**Important (cả hai do spec/kế hoạch quy định)**
+- **I1.** `svc_storage.c:342-344`.
+  - Khi lần ghi khẩn trước rơi vào ô 15 (khoảng 1/15 số lần mất điện), lúc khởi động T_Storage xóa trang 63 ngay, chỉ khoảng 0,1–0,2 s sau khi có điện.
+  - Cắm phích chập chờn trúng 20–40 ms đang xóa thì mất tổng kWh cả tháng. Lần ghi bù này chỉ thử 1 lần.
+  - Spec §5.6 ghi "ghi ngay".
+  - Đề xuất: ghi bù trong vòng lặp của T_Storage, chỉ khi áp lưới đã ổn định (`svc_meas_mains_ok()` trả `armed` của dsp_vloss), có thử lại. Tốn khoảng 20–40 B flash.
+- **I2.** `app_config.h:117` `RTC_LSE_TIMEOUT_MS 5000`, `bsp_rtc.c:102-106`.
+  - Chờ LSE 5 s rồi FAIL, không thử lại. LSE khởi động điển hình khoảng 3 s, bản clone có thể lâu hơn. Lần bật đầu sau khi lắp pin có thể báo `rtc=FAIL` sai.
+  - Đề xuất: nâng lên khoảng 30.000 ms (0 B), hoặc cho phép LSE lên muộn (khoảng 10–16 B).
+  - Cả hai đổi spec §5.3/§5.11, cần người dùng đồng ý.
+
+**Minor**
+- **M1.** Tiêu chí FR7 "seq tăng đúng 1" (`docs/00:809`, spec `:448`) sai khoảng 1/15 lần thử, vì có ghi bù ô 15 hoặc ghi định kỳ chen giữa.
+  - Sửa thành: "seq tăng ≥ 1, `wh` không nhỏ hơn giá trị đọc trước khi rút trừ vài Wh". Sửa cùng đợt (tài liệu).
+- **M2.** `CLAUDE.md:122` còn ghi "4 trang cuối × 1 KB, ghi xoay vòng".
+  - Thực tế: trang 60/61 là A/B hiệu chuẩn, trang 62 là tập học, trang 63 là nhật ký kWh ghi tuần tự. Sửa cùng đợt (tài liệu).
+- **M3.** Lần ghi bù lúc khởi động chỉ thử 1 lần. Cách sửa I1 xử lý luôn.
+- **M4.** Ô 15 bị dùng sau sụt áp mà MCU không reset thì `kwh_next = 16` cho tới lần ghi định kỳ (≤ 10 phút). Cách sửa I1 xử lý luôn.
+- **M5.** Một `REQ_KWH` bắt buộc nằm trong hàng đợi lúc nguồn đang tắt dần có thể xóa trang khi nguồn sụp (`svc_storage.c:349-350`, `:282-289`). Cửa sổ rất hẹp.
+  - Có thể không xóa trang khi `svc_meas_mains_ok()` là false. Tốn khoảng 10 B nếu đã làm I1.
+- **M6.** Phần ghi nhật ký kWh của svc_storage (ghi, bỏ qua khi CRC giống, ghi bù, `kwh_next = 16` khi xóa hỏng) không có test trên PC. Có thể tách phần quyết định thành hàm thuần như `nv_log_plan`.
+- **M7.** Dòng `kwh` không có "thời điểm" như spec §5.10 liệt kê. Kế hoạch Task 8 đã chốt định dạng, và thời điểm đã có ở lệnh `time`. Chấp nhận.
+- **M8.** E2: `rtc_err` và `vlq` chỉ có ở `stat`, chưa có trên trang HỆ THỐNG. Thêm vào tốn khoảng 40 B, tùy chọn.
+- **M9.** "THIET BI  BAN" hiện sai tới 1 s sau `nilm clr` (`svc_ui.c:356`). Coi RANGE như Khác thì tốn khoảng 10 B, tùy chọn.
+- **M10.** Khối đầu `nv_record.h:4` còn ghi "về sau T_Storage (kWh, v2)". Nên ghi trang 63 / `NV_TYPE_KWH`. Sửa cùng đợt (tài liệu).
+
+**Thêm vào Task 11**
+- Trước phép thử FR7, đọc `kwh` và ghi lại cả `next`. Nếu chưa sửa I1, tránh rút phích khi `next = 15`.
+- Đo `stat stk`, nhất là T_Storage (ước khoảng 316/512 B).
+- Ở lần bật đầu có pin, đọc `time` sau ≥ 30 s rồi mới kết luận có LSE hay không.
+- So `vlf` và `st_urg` sau mỗi lần rút phích.
+- Đo thời gian chờ khóa khi ghi khẩn (≤ 20 ms).
+
+**Việc tiếp theo** (khi người dùng bảo làm)
+1. Người dùng chọn cách sửa I1 và I2.
+2. Một subagent sửa I1, I2, M1, M2, M10 trong một đợt (cộng M3–M5 nếu đi kèm I1), rồi rà lại phần sửa.
+3. Báo người dùng toàn bộ Ruling và Minor còn lại.
+4. Task 11 trên mạch chỉ khi người dùng bảo nạp.
