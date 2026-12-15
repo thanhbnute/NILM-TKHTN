@@ -7,7 +7,7 @@ Quy tắc và cách đọc: `docs/04_QuyTac_Firmware.md`.
 
 ```
 size_report: Debug/NILM_FW.elf
-  Flash:  60036 / 61440 B (97.7 %), kết thúc 0x0800EA84 (vùng lưu trữ từ 0x0800F000)
+  Flash:  60052 / 61440 B (97.7 %), kết thúc 0x0800EA94 (vùng lưu trữ từ 0x0800F000)
   RAM  :  19072 / 19456 B (98.0 %): .data 20, .bss 18020, ._user_heap_stack 1028
 PASS
 ```
