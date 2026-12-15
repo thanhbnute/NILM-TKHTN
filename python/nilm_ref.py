@@ -163,6 +163,8 @@ FEAT_MAX = 65535            # bản C lưu đặc trưng u16: kẹp ở đây (d
 TRAIN_MAX = 64              # tập học của bản C: tối đa 64 mẫu …
 CLASS_MAX = 8               # … 8 lớp …
 NAME_LEN = 12               # … tên ≤ 11 ký tự + '\0'
+LEARN_CLS_MAX = 6           # học bằng nút: tối đa 6 lớp …
+LEARN_PER_CLS = 10          # … mỗi lớp giữ tối đa 10 mẫu mới nhất
 
 
 def feat3(p: int, q: int, h3: int) -> tuple[int, int, int]:
@@ -173,6 +175,28 @@ def feat3(p: int, q: int, h3: int) -> tuple[int, int, int]:
 def features(e: Event) -> tuple[int, int, int]:
     """(|ΔP|, |ΔQ|, |Δh3|) kẹp ở FEAT_MAX: cùng dạng cho sự kiện bật và tắt."""
     return feat3(e.dp, e.dq, e.dh3)
+
+
+def train_learn_add(train: list[tuple[tuple[int, int, int], str]], name: str, x: tuple[int, int, int]) -> str | None:
+    """Thêm 1 mẫu vào tập học (sửa tại chỗ) theo giới hạn 6 lớp × 10 mẫu: giống nilm_train_learn_add của bản C.
+    Trả None nếu thành công; "PARAM" (tên sai), "RANGE" (đặc trưng ngoài 0…FEAT_MAX), "FULL" (đủ lớp hoặc đủ mẫu).
+    PARAM, RANGE và FULL ở bước 3 không đổi tập; FULL ở bước 6 vẫn giữ các bước cắt 4–5."""
+    if not (1 <= len(name) < NAME_LEN and all(c in "abcdefghijklmnopqrstuvwxyz0123456789_" for c in name)):
+        return "PARAM"
+    if any(not 0 <= v <= FEAT_MAX for v in x):
+        return "RANGE"
+    classes = list(dict.fromkeys(d for _, d in train))      # thứ tự xuất hiện đầu tiên
+    if name not in classes and len(classes) >= LEARN_CLS_MAX:
+        return "FULL"
+    for c in classes:  # mỗi lớp bỏ mẫu cũ nhất tới khi còn ≤ LEARN_PER_CLS
+        while sum(1 for _, d in train if d == c) > LEARN_PER_CLS:
+            train.pop(next(i for i, (_, d) in enumerate(train) if d == c))
+    if sum(1 for _, d in train if d == name) >= LEARN_PER_CLS:
+        train.pop(next(i for i, (_, d) in enumerate(train) if d == name))
+    if len(train) >= TRAIN_MAX:
+        return "FULL"
+    train.append((x, name))
+    return None
 
 
 class Knn:

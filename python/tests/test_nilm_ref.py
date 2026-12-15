@@ -265,5 +265,55 @@ class TestVariableLoad(unittest.TestCase):
         self.assertEqual(self.nilm.base[2], 4)
 
 
+def mk(counts):
+    """Dựng tập học: lớp c (thứ tự trong counts) có mẫu thứ i là ((c*100 + i, 0, 0), tên); các lớp nối tiếp nhau."""
+    t = []
+    for c, (name, cnt) in enumerate(counts):
+        t += [((c * 100 + i, 0, 0), name) for i in range(cnt)]
+    return t
+
+
+class TestLearnAdd(unittest.TestCase):
+    def test_new_class_into_empty(self):
+        t = []
+        self.assertIsNone(n.train_learn_add(t, "den", (100, 10, 5)))
+        self.assertEqual(t, [((100, 10, 5), "den")])
+
+    def test_trims_old_set_and_adds_sixth(self):      # tập 14/12: 13/11/11/15/13
+        t = mk([("am_dun", 13), ("ban_ui", 11), ("sac_laptop", 11), ("quat_so3", 15), ("quat_so1", 13)])
+        self.assertIsNone(n.train_learn_add(t, "quat", (7, 7, 7)))
+        self.assertEqual(len(t), 51)
+        self.assertEqual([x[0] for x, d in t if d == "am_dun"], list(range(3, 13)))   # còn 10 mẫu mới nhất
+        self.assertEqual(t[-1], ((7, 7, 7), "quat"))
+
+    def test_full_class_drops_its_oldest(self):
+        t = mk([("den", 10), ("tivi", 3)])
+        self.assertIsNone(n.train_learn_add(t, "den", (9, 9, 9)))
+        self.assertEqual([x[0] for x, d in t if d == "den"], list(range(1, 10)) + [9])
+        self.assertEqual(len(t), 13)
+
+    def test_seventh_class_refused_unchanged(self):
+        t = mk([("c0", 11), ("c1", 11), ("c2", 10), ("c3", 10), ("c4", 10), ("c5", 10)])   # 62 <= 64
+        before = list(t)
+        self.assertEqual(n.train_learn_add(t, "tivi", (1, 1, 1)), "FULL")
+        self.assertEqual(t, before)                    # không cắt khi FULL ở bước 3
+
+    def test_existing_name_ok_when_six_classes(self):
+        t = mk([(f"c{k}", 2) for k in range(6)])
+        self.assertIsNone(n.train_learn_add(t, "c0", (5, 5, 5)))
+
+    def test_uploaded_eight_classes(self):             # tập tải từ PC: 8 lớp x 8 = 64
+        t = mk([(f"c{k}", 8) for k in range(8)])
+        self.assertEqual(n.train_learn_add(t, "den", (1, 1, 1)), "FULL")
+        self.assertEqual(n.train_learn_add(t, "c3", (1, 1, 1)), "FULL")   # bước 6: 64 mẫu, không lớp nào > 10
+
+    def test_bad_input_unchanged(self):
+        t = mk([("den", 2)])
+        before = list(t)
+        self.assertEqual(n.train_learn_add(t, "Quat", (1, 1, 1)), "PARAM")
+        self.assertEqual(n.train_learn_add(t, "den", (n.FEAT_MAX + 1, 0, 0)), "RANGE")
+        self.assertEqual(t, before)
+
+
 if __name__ == "__main__":
     unittest.main()
