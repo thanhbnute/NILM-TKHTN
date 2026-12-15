@@ -49,6 +49,7 @@ PASS
 | nilm | `nilm_det.h` | Phát hiện sự kiện bật/tắt: so trung vị 1 s trước QUÁ_ĐỘ với trung vị 1 s khi đã ổn định | nilm_core (và test); bản Python: Detector trong python/nilm_ref.py (FSM docs/00 B3.2) | trạng thái nằm trong nilm_det_t do bên gọi giữ |
 | nilm | `nilm_energy.h` | Cộng điện năng theo từng thiết bị đã học: chia P, sang ngày/tháng, gắn tập học, đóng gói 54 B | svc_energy (T_NILM, dưới mutex NILM) và test; bản Python: python/energy_ref.py (khớp từng bit) | nilm_energy_t do bên gọi giữ; hàm thuần, không biến tĩnh, không HAL/RTOS |
 | nilm | `nilm_knn.h` | kNN (k = 3) trên z-score × 256 của (\|ΔP\|, \|ΔQ\|, \|Δh3\|), ngưỡng loại bỏ chung và theo lớp | nilm_core (và test); bản Python: Knn trong python/nilm_ref.py | nilm_knn_t do bên gọi giữ; phải fit lại mỗi khi tập học đổi (classify trả -1 nếu n lệch) |
+| nilm | `nilm_tariff.h` | Tiền điện 5 bậc có VAT, chia tiền theo thiết bị, tỉ lệ phần nghìn | svc_energy (OLED, CLI) và test; bản Python: python/energy_ref.py (Tariff, cost_vnd, share_vnd, permille, tier) | biểu giá do bên gọi giữ (const nilm_tariff_t *); mô-đun không giữ trạng thái, không biến tĩnh |
 | nilm | `nilm_train.h` | Tập học NILM: ≤ 64 mẫu (\|ΔP\|, \|ΔQ\|, \|Δh3\| kiểu u16) của ≤ 8 lớp có tên; ảnh 612 B để lưu flash | nilm_knn, nilm_core; svc_nilm (lệnh CLI, nạp/lưu trang flash 62) | struct do bên gọi giữ (svc_nilm giữ sau mutex) |
 | devices | `dev_pzem.h` | Giao thức Modbus-RTU của PZEM-004T v3: tạo gói hỏi 10 thanh ghi, giải gói trả lời 25 B | svc_pzem (T_Pzem, mỗi PZEM_PERIOD_MS) | không có trạng thái |
 | devices | `dev_ssd1306.h` | OLED SSD1306 128×64 qua I2C (địa chỉ 0x3C): bộ đệm khung 1 KB trong RAM, vẽ chữ, gửi cả khung | svc_ui (T_UI, mỗi UI_PERIOD_MS) | bộ đệm khung của riêng T_UI; không gọi từ task khác |
@@ -616,6 +617,24 @@ Hàm public:
 - `int64_t nilm_knn_dist(const int32_t za[3], const int32_t zb[3]);` — Bình phương khoảng cách giữa hai z (trọng số 1)
 - `int8_t nilm_knn_classify(const nilm_knn_t *k, const nilm_train_t *t, const int32_t x[3], int64_t *best);` — Lớp của x: chỉ số lớp hoặc -1 (không xác định); *best = khoảng cách tới láng giềng gần nhất. Tập rỗng hoặc k->n != t->n (chưa fit lại) → -1, *best = 0.
 
+### `App/nilm/nilm_tariff.h` — Tiền điện 5 bậc có VAT, chia tiền theo thiết bị, tỉ lệ phần nghìn
+
+- **Lớp:** nilm
+- **Vào/Ra:** biểu giá + Wh → đồng (đã gồm VAT), bậc 1..5; (tiền, Wh từng thiết bị, Wh tổng) → phần tiền, ‰
+- **Gọi từ:** svc_energy (OLED, CLI) và test; bản Python: python/energy_ref.py (Tariff, cost_vnd, share_vnd, permille, tier)
+- **Dùng chung:** biểu giá do bên gọi giữ (const nilm_tariff_t *); mô-đun không giữ trạng thái, không biến tĩnh
+- **Lỗi:** nilm_tariff_ok = false khi có giá = 0 hoặc mốc không tăng; khi đó bên gọi không hiện tiền
+- **Hằng số:** TARIFF_LIMIT_KWH_1..4, TARIFF_PRICE_VND_1..5, TARIFF_VAT_PCT (app_config.h)
+- **Cách thử:** test_energy.c (nilm_vec_tariff: dòng t, s, h của energy_vectors.txt; nilm_tariff_config_values: giá thật)
+
+Hàm public:
+
+- `bool nilm_tariff_ok(const nilm_tariff_t *t);` — Mọi giá > 0 và 0 < L1 < L2 < L3 < L4
+- `uint32_t nilm_tariff_cost(const nilm_tariff_t *t, uint32_t wh);` — Tiền (đồng, làm tròn, đã gồm VAT) cho wh Wh trong tháng; kẹp ở 2^32 − 1
+- `uint8_t nilm_tariff_tier(const nilm_tariff_t *t, uint32_t wh);` — Bậc 1..5 của wh: bậc k nhỏ nhất có wh ≤ L_k·1000, không có thì 5
+- `uint32_t nilm_tariff_share(uint32_t cost, uint32_t wh_i, uint32_t wh_tot);` — Phần tiền của một thiết bị = cost·wh_i/wh_tot làm tròn, ≤ cost; wh_tot = 0 thì 0
+- `uint16_t nilm_tariff_permille(uint32_t wh_i, uint32_t wh_tot);` — Tỉ lệ ‰ làm tròn, ≤ 1000; wh_tot = 0 thì 0
+
 ### `App/nilm/nilm_train.h` — Tập học NILM: ≤ 64 mẫu (|ΔP|, |ΔQ|, |Δh3| kiểu u16) của ≤ 8 lớp có tên; ảnh 612 B để lưu flash
 
 - **Lớp:** nilm
@@ -964,6 +983,16 @@ Tổng ngăn xếp task: 4608 B.
 | `KWH_DT_MAX_MS` | `2000U` | khoảng giữa 2 khung kẹp ở đây (mất khung, quay vòng ms) |
 | `KWH_P_MAX_DW` | `65535` | P và mức từng thiết bị kẹp ở đây (6,5535 kW; P·Δt ≤ 65.535 × 2.000 vừa u32) |
 | `KWH_BIND_WAIT_S` | `30U` | tập học ít lớp hơn lúc đã gắn: chờ chừng này giây rồi gắn lại (xóa kWh từng thiết bị) |
+| `TARIFF_LIMIT_KWH_1` | `100U` | bậc 1: 0..100 kWh; bậc 2 tới 200; bậc 3 tới 400; bậc 4 tới 700; bậc 5 trên 700 |
+| `TARIFF_LIMIT_KWH_2` | `200U` |  |
+| `TARIFF_LIMIT_KWH_3` | `400U` |  |
+| `TARIFF_LIMIT_KWH_4` | `700U` |  |
+| `TARIFF_PRICE_VND_1` | `1901U` | đồng/kWh, chưa VAT |
+| `TARIFF_PRICE_VND_2` | `2289U` |  |
+| `TARIFF_PRICE_VND_3` | `2894U` |  |
+| `TARIFF_PRICE_VND_4` | `3456U` |  |
+| `TARIFF_PRICE_VND_5` | `3844U` |  |
+| `TARIFF_VAT_PCT` | `8U` |  |
 | `NILM_QUEUE_DEPTH` | `4U` | hàng đợi qMeas T_Measure → T_NILM: 4 khung = 80 ms |
 | `NILM_WAIT_MS` | `100U` | T_NILM chờ khung tối đa chừng này rồi báo sống |
 | `NILM_LOCK_MS` | `50U` | chờ mutex NILM tối đa (T_NILM quá hạn thì bỏ khung) |

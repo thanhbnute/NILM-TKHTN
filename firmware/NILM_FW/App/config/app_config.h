@@ -91,6 +91,18 @@
 #define KWH_DT_MAX_MS           2000U   /* khoảng giữa 2 khung kẹp ở đây (mất khung, quay vòng ms) */
 #define KWH_P_MAX_DW            65535   /* P và mức từng thiết bị kẹp ở đây (6,5535 kW; P·Δt ≤ 65.535 × 2.000 vừa u32) */
 #define KWH_BIND_WAIT_S         30U     /* tập học ít lớp hơn lúc đã gắn: chờ chừng này giây rồi gắn lại (xóa kWh từng thiết bị) */
+/* biểu giá sinh hoạt từ 1/11/2026 (SGGP: QĐ 2892/QĐ-BCT), đơn giá chưa VAT; VAT 8 % tới 31/12/2026, sau đó có thể về 10 %;
+ * đặt mọi giá = 0 thì không hiện tiền */
+#define TARIFF_LIMIT_KWH_1      100U    /* bậc 1: 0..100 kWh; bậc 2 tới 200; bậc 3 tới 400; bậc 4 tới 700; bậc 5 trên 700 */
+#define TARIFF_LIMIT_KWH_2      200U
+#define TARIFF_LIMIT_KWH_3      400U
+#define TARIFF_LIMIT_KWH_4      700U
+#define TARIFF_PRICE_VND_1      1901U   /* đồng/kWh, chưa VAT */
+#define TARIFF_PRICE_VND_2      2289U
+#define TARIFF_PRICE_VND_3      2894U
+#define TARIFF_PRICE_VND_4      3456U
+#define TARIFF_PRICE_VND_5      3844U
+#define TARIFF_VAT_PCT          8U
 
 /* ---- NILM: task T_NILM (svc_nilm) */
 #define NILM_QUEUE_DEPTH        4U      /* hàng đợi qMeas T_Measure → T_NILM: 4 khung = 80 ms */

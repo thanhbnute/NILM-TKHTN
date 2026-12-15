@@ -6,6 +6,7 @@
 #include "meas_frame.h"
 #include "nilm_core.h"
 #include "nilm_energy.h"
+#include "nilm_tariff.h"
 #include "nilm_train.h"
 #include "tcheck.h"
 #include "tvec.h"
@@ -294,4 +295,75 @@ TEST(nilm_energy_name_crc_empty)
     nilm_train_t t;
     memset(&t, 0, sizeof t);
     CHECK_EQ(nilm_energy_name_crc(&t, 0), 0xFFFF);
+}
+
+/* ---- nilm_tariff: biểu giá trong vector là GIÁ GIẢ (chỉ để thử), giá thật kiểm ở nilm_tariff_config_values */
+TEST(nilm_vec_tariff)
+{
+    tvec_t v;
+    if (!tvec_open(&v, "energy_vectors.txt")) {
+        CHECK(false);
+        return;
+    }
+    nilm_tariff_t t;
+    memset(&t, 0, sizeof t);
+    uint32_t bad = 0, n_t = 0, n_s = 0, n_h = 0;
+    while (tvec_next(&v)) {
+        int64_t x[11];
+        if (v.tag == 't') {
+            CHECK_EQ(tvec_ints(&v, x, 11), 11U);
+            for (uint32_t i = 0; i < 4U; i++) {
+                t.limit_kwh[i] = (uint16_t)x[i];
+            }
+            for (uint32_t i = 0; i < 5U; i++) {
+                t.price_vnd[i] = (uint16_t)x[4U + i];
+            }
+            t.vat_pct = (uint8_t)x[9];
+            n_t++;
+            if ((int64_t)nilm_tariff_ok(&t) != x[10]) {
+                bad++;
+            }
+        } else if (v.tag == 's') {
+            CHECK_EQ(tvec_ints(&v, x, 3), 3U);
+            n_s++;
+            if ((int64_t)nilm_tariff_cost(&t, (uint32_t)x[0]) != x[1] ||
+                (int64_t)nilm_tariff_tier(&t, (uint32_t)x[0]) != x[2]) {
+                bad++;
+            }
+        } else if (v.tag == 'h') {
+            CHECK_EQ(tvec_ints(&v, x, 5), 5U);
+            n_h++;
+            if ((int64_t)nilm_tariff_share((uint32_t)x[0], (uint32_t)x[1], (uint32_t)x[2]) != x[3] ||
+                (int64_t)nilm_tariff_permille((uint32_t)x[1], (uint32_t)x[2]) != x[4]) {
+                bad++;
+            }
+        }
+    }
+    CHECK_EQ(bad, 0U);
+    CHECK(n_t == 3U);
+    CHECK(n_s >= 300U && n_h >= 200U);
+}
+
+TEST(nilm_tariff_zero_not_ok)
+{
+    nilm_tariff_t t;
+    memset(&t, 0, sizeof t);
+    CHECK(!nilm_tariff_ok(&t));
+}
+
+TEST(nilm_tariff_config_values)
+{
+    const nilm_tariff_t t = {
+        .limit_kwh = {TARIFF_LIMIT_KWH_1, TARIFF_LIMIT_KWH_2, TARIFF_LIMIT_KWH_3, TARIFF_LIMIT_KWH_4},
+        .price_vnd = {TARIFF_PRICE_VND_1, TARIFF_PRICE_VND_2, TARIFF_PRICE_VND_3, TARIFF_PRICE_VND_4,
+                      TARIFF_PRICE_VND_5},
+        .vat_pct = TARIFF_VAT_PCT,
+    };
+    CHECK(nilm_tariff_ok(&t));
+    CHECK_EQ(nilm_tariff_cost(&t, 100000U), 205308U);
+    CHECK_EQ(nilm_tariff_cost(&t, 150000U), 328914U);
+    CHECK_EQ(nilm_tariff_cost(&t, 700000U), 2197368U);
+    CHECK_EQ(nilm_tariff_cost(&t, 800000U), 2612520U);
+    CHECK_EQ(nilm_tariff_tier(&t, 700000U), 4U);
+    CHECK_EQ(nilm_tariff_tier(&t, 700001U), 5U);
 }
