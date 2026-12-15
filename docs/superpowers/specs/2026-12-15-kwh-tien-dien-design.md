@@ -145,8 +145,10 @@ bộ chia 32.768.
      khi chip từng chạy firmware khác.
 2. `bsp_rtc_poll`, gọi từ T_NILM mỗi 1 s:
    - Khi có LSERDY: chọn LSE, bật RTC, chờ RSF, đặt PRL = 32767 và CNT = 0, rồi chuyển sang trạng thái RUN.
-   - Quá `RTC_LSE_TIMEOUT_MS` (5 s) mà chưa có LSERDY: chuyển sang FAIL, đếm 1 lỗi, không thử lại cho tới lần khởi
-     động sau.
+   - Quá `RTC_LSE_TIMEOUT_MS` (30 s; sửa từ 5 s ngày 15/12/2026 sau rà cuối: tSU(LSE) điển hình khoảng 3 s, thạch anh
+     Blue Pill có thể lâu hơn) mà chưa có LSERDY: chuyển sang FAIL, đếm 1 lỗi, không thử lại cho tới lần khởi động sau.
+     Chờ không chặn (T_NILM hỏi mỗi 1 s), nên hạn dài không làm chậm khởi động hay chạm chó canh. Lần bật đầu sau khi
+     lắp pin: đợi hết 30 s rồi mới kết luận về LSE.
 3. Đọc CNT: đọc CNTH, rồi CNTL, rồi CNTH lần nữa để không lệch khi phần 16 bit thấp tràn.
 4. Mọi vòng chờ RSF/RTOFF đều có giới hạn số lần (D4).
 5. "Đã đặt giờ" nghĩa là RTC đang RUN và CNT ≥ `RTC_SEC_MIN` = 820.540.800 (2026-01-01 00:00:00). Không cần thanh
@@ -280,14 +282,21 @@ Sai điều nào thì bỏ ô đó. Phần lẻ dưới 1 Wh không lưu: mỗi 
 **Ghi thường (T_Storage)**
 1. Đóng gói dưới mutex NILM, chờ tối đa `KWH_LOCK_MS` = 20 ms.
 2. Nếu ô kế tiếp ≥ 15 (chỉ còn ô 15, hoặc hết ô): xóa trang rồi quay về ô 0. Ô cuối luôn được chừa trắng cho ghi khẩn.
+   Chỉ xóa khi điện lưới ổn định: `svc_meas_mains_ok()` = dsp_vloss đang canh (áp ≥ `KWH_VARM_MV` liên tục
+   `KWH_ARM_FRAMES` khung, chưa mất lại, mục 5.7). Chưa ổn định thì hoãn, không đụng flash, không tính lỗi.
 3. Ghi, rồi đọc lại so sánh.
 
 Ghi thường xảy ra khi:
 - định kỳ mỗi `STORAGE_PERIOD_MS` (10 phút); bỏ qua nếu payload giống bản ghi cuối (so CRC16 của payload, giữ 2 B
-  trong RAM), nên máy không tải không làm mòn flash;
-- cần ghi ngay: sang ngày/tháng, gắn lại hoặc gắn thêm tập học, `kwh save`, `kwh reset`;
-- T_Storage vừa chạy mà trang đã hết ô trắng (ô kế tiếp = 16, ví dụ sau một lần ghi khẩn vào ô 15): ghi ngay một bản
-  (xóa trang, ghi ô 0) để có lại ô cho ghi khẩn.
+  trong RAM), nên máy không tải không làm mòn flash. Bị hoãn hoặc hỏng thì đợi kỳ sau;
+- ghi bắt buộc (REQ_KWH): sang ngày/tháng, gắn lại hoặc gắn thêm tập học, `kwh save`, `kwh reset`. Ghi ở vòng T_Storage
+  nhận yêu cầu; bị hoãn (phải xóa trang mà điện lưới chưa ổn định) hoặc hỏng thì thử lại mỗi vòng (≤ 500 ms) tới khi
+  xong. Nhiều yêu cầu chờ gộp thành 1 lần ghi;
+- ghi bù khi ô cuối đã dùng (ô kế tiếp = 16, ví dụ sau một lần ghi khẩn vào ô 15, kể cả khi sụt áp mà MCU không reset;
+  hoặc xóa trang hỏng): ghi bù khi điện lưới ổn định, thử lại mỗi vòng T_Storage, để có lại ô cho ghi khẩn. Không ghi
+  bù ngay lúc khởi động (sửa 15/12/2026 sau rà cuối): lúc vừa có điện lại là lúc nguồn dễ mất tiếp nhất (phích dội,
+  recloser đóng lại không thành), xóa trang khi đó dễ mất số liệu cả tháng. Hệ quả: lúc vừa khởi động (≥ 1 s chờ canh,
+  cộng ≤ 500 ms tới vòng T_Storage kế), ghi khẩn chưa có ô; mất điện lúc này chỉ mất điện năng từ lúc khởi động.
 
 **Ghi khẩn (REQ_KWH_URGENT):** như ghi thường nhưng không bao giờ xóa trang. Không còn ô trống thì bỏ qua và đếm 1 lỗi.
 Payload giống bản ghi cuối thì cũng bỏ qua, như ghi định kỳ.
@@ -295,7 +304,11 @@ Payload giống bản ghi cuối thì cũng bỏ qua, như ghi định kỳ.
 **Chi tiết chốt khi lập kế hoạch**
 - Hai ô hợp lệ cùng seq: lấy ô đứng sau.
 - Ô ghi hỏng vẫn tính là đã dùng: ô kế tiếp vẫn tăng.
-- Xóa trang hỏng: coi như trang đầy (ô kế tiếp = 16), lần ghi thường sau xóa lại.
+- Xóa trang hỏng: coi như trang đầy (ô kế tiếp = 16), vòng T_Storage sau ghi bù (xóa lại) khi điện lưới ổn định.
+- Phần quyết định là hàm thuần `nv_log_plan` (xóa chỉ khi điện ổn định) và `nv_log_redo` (còn ghi bắt buộc chờ, hoặc ô
+  cuối đã dùng), thử trên PC (`test_civil.c`).
+- Chạy không có điện lưới (USB/ST-Link), hoặc áp chưa ≥ 176 V liên tục 1 s kể từ lúc khởi động hay lần mất điện nhanh
+  gần nhất: không xóa trang 63, nên sau khi dùng hết 15 ô thì ghi thường và REQ_KWH chờ tới khi điện lưới ổn định.
 
 **Tuổi thọ** [Chắc chắn, tính theo số lần ghi]
 - Mỗi lần xóa trang có 15 lần ghi thường.
@@ -306,6 +319,8 @@ Payload giống bản ghi cuối thì cũng bỏ qua, như ghi định kỳ.
 **Rủi ro** [Chắc chắn]
 - Mất điện đúng lúc đang xóa trang (20–40 ms, khoảng 1 lần mỗi 150 phút) thì trang trắng và mất số liệu cả tháng.
 - Xác suất cho mỗi lần mất điện ≈ 40 ms / 150 phút ≈ 4,4·10⁻⁶. Chấp nhận, và ghi vào báo cáo.
+- Con số này cần thời điểm xóa không gắn với sự kiện điện. Vì vậy trang chỉ xóa khi điện lưới đã ổn định ≥ 1 s (xem
+  "Ghi thường" ở trên), không xóa ngay lúc khởi động.
 
 ### 5.7 Phát hiện mất điện nhanh (`svc_meas`, trong T_Measure)
 
@@ -386,7 +401,8 @@ Tien   2.700d (2.7%)      ← chưa có giá: "Tien   gia? (2.7%)"
 ```
 
 - **Khác** (theo 03_khac.png): tên "Khac", nhãn "chua nhan", P là phần Khác hiện tại, không có số lần.
-- **HỆ THỐNG**: thêm trạng thái RTC và số lần ghi kWh lỗi (E2).
+- **HỆ THỐNG**: thêm trạng thái RTC và các bộ đếm lỗi mới (E2), một hàng font 6x8 ≤ 21 ký tự:
+  `RTC <trạng thái>/<rtc_err> Fl <st_err> vlq<vlq>`, ví dụ `RTC RUN/0 Fl 0 vlq0`. Tên bộ đếm giống lệnh `stat`.
 
 ### 5.10 UART
 
@@ -420,7 +436,7 @@ Tien   2.700d (2.7%)      ← chưa có giá: "Tien   gia? (2.7%)"
 | `KWH_BIND_WAIT_S` | 30 | Số lần kiểm (1 s) ở trạng thái chờ gắn trước khi gắn lại theo tập học hiện có |
 | `KWH_VLOSS_MV` / `KWH_VARM_MV` / `KWH_ARM_FRAMES` | 110000 / 176000 / 50 | Phát hiện mất điện nhanh |
 | `RTC_SEC_MIN` | 820540800 | 2026-01-01 00:00:00; nhỏ hơn thì coi là chưa đặt giờ |
-| `RTC_LSE_TIMEOUT_MS` | 5000 | Thời gian chờ LSE khởi động tối đa |
+| `RTC_LSE_TIMEOUT_MS` | 30000 | Thời gian chờ LSE khởi động tối đa (không chặn; 5000 trước rà cuối 15/12) |
 | `TARIFF_LIMIT_KWH_1..4`, `TARIFF_PRICE_VND_1..5`, `TARIFF_VAT_PCT` | 100/200/400/700; 1901/2289/2894/3456/3844; 8 | Biểu giá sinh hoạt từ 1/11/2026 (mục 5.5) |
 | `APP_FW_VERSION_STR` | "1.1.0" | Đổi vì bố cục flash thay đổi (dùng trang 63) |
 
@@ -445,7 +461,8 @@ Tien   2.700d (2.7%)      ← chưa có giá: "Tien   gia? (2.7%)"
 3. FR7/NFR12:
    - Chạy tải ≥ 500 W ít nhất 5 phút sau lần ghi gần nhất, để ghi khẩn và ghi 10 phút cho ra số khác nhau rõ.
    - Ngay trước khi rút phích, đọc `kwh` (ghi lại `wh=` và `seq=`). Rút phích 10 s, cắm lại, đọc `kwh`.
-   - Đạt nếu `seq` tăng đúng 1 (bản ghi khẩn) và `wh` không giảm quá vài Wh.
+   - Đạt nếu `seq` tăng ≥ 1 và `wh` không nhỏ hơn giá trị đọc trước khi rút trừ vài Wh. (`seq` có thể tăng 2: ghi
+     khẩn rơi vào ô 15 rồi ghi bù, hoặc có lần ghi 10 phút chen giữa lúc đọc `kwh` và lúc rút phích.)
    - Không dùng bộ đếm ghi khẩn trong `stat`: bộ đếm nằm trong RAM nên mất khi mất điện (sửa khi lập kế hoạch).
    - Nếu ghi khẩn hỏng thì mất tối đa 10 phút điện năng.
 4. OLED: bấm qua hết vòng màn hình, so với bản vẽ.
