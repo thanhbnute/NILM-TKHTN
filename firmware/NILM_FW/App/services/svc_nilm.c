@@ -207,8 +207,7 @@ app_err_t svc_nilm_learn(const char *name)
     }
     if (cancel) {
         nilm_core_learn(&s_core, NULL);
-    } else if (s_train.n >= NILM_TRAIN_MAX ||
-               (nilm_train_find(&s_train, name) < 0 && s_train.n_cls >= NILM_CLASS_MAX)) {
+    } else if (nilm_train_find(&s_train, name) < 0 && s_train.n_cls >= NILM_LEARN_CLS_MAX) {
         e = APP_ERR_FULL;
     } else {
         nilm_core_learn(&s_core, name);

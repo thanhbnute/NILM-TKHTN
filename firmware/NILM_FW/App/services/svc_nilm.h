@@ -77,7 +77,7 @@ APP_MUST_CHECK app_err_t svc_nilm_clear(void);
 APP_MUST_CHECK app_err_t svc_nilm_reset(void);
 
 /* Học ở sự kiện BẬT kế tiếp với tên name; NULL hoặc "" = hủy học.
- * APP_ERR_PARAM: tên sai luật; APP_ERR_FULL: tập học đã đủ mẫu hoặc cần lớp mới khi đã đủ lớp. */
+ * APP_ERR_PARAM: tên sai luật; APP_ERR_FULL: tên mới mà tập học đã đủ NILM_LEARN_CLS_MAX (6) lớp. */
 APP_MUST_CHECK app_err_t svc_nilm_learn(const char *name);
 
 /* Chép số đếm và tình trạng tập học vào st */

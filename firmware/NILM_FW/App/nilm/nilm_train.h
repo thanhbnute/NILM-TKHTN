@@ -3,8 +3,8 @@
  * Vào/Ra   : tên lớp + đặc trưng → mẫu; bố cục byte khớp train_bytes của python/nilm_eval.py (little-endian, không đệm)
  * Gọi từ   : nilm_knn, nilm_core; svc_nilm (lệnh CLI, nạp/lưu trang flash 62)
  * Dùng chung: struct do bên gọi giữ (svc_nilm giữ sau mutex)
- * Lỗi      : nilm_train_add trả PARAM/RANGE/FULL và không đổi gì khi lỗi; nilm_train_valid kiểm bản đọc từ flash (E5)
- * Hằng số  : NILM_TRAIN_MAX, NILM_CLASS_MAX, NILM_NAME_LEN, NILM_FEAT_MAX (app_config.h)
+ * Lỗi      : nilm_train_add trả PARAM/RANGE/FULL và không đổi gì khi lỗi (nilm_train_learn_add: FULL ở bước cắt thì tập đã cắt); nilm_train_valid kiểm bản đọc từ flash (E5)
+ * Hằng số  : NILM_TRAIN_MAX, NILM_CLASS_MAX, NILM_LEARN_CLS_MAX, NILM_LEARN_PER_CLS, NILM_NAME_LEN, NILM_FEAT_MAX (app_config.h)
  * Cách thử : test_nilm.c (nilm_train_*), test_nilm_vectors.c (nilm_vec_knn); CRC so với python/tests/test_nilm_eval.py */
 #ifndef NILM_TRAIN_H
 #define NILM_TRAIN_H
@@ -47,6 +47,13 @@ int8_t nilm_train_find(const nilm_train_t *t, const char *name);
  * APP_ERR_PARAM: tên sai luật; APP_ERR_RANGE: x ngoài 0…NILM_FEAT_MAX; APP_ERR_FULL: đã đủ 64 mẫu hoặc cần lớp thứ 9.
  * Lỗi thì tập học giữ nguyên (không để lại lớp rỗng). */
 APP_MUST_CHECK app_err_t nilm_train_add(nilm_train_t *t, const char *name, const int32_t x[3]);
+
+/* Thêm một mẫu từ đường học bằng nút, theo giới hạn NILM_LEARN_CLS_MAX lớp × NILM_LEARN_PER_CLS mẫu. Thứ tự luật:
+ * PARAM (tên) → RANGE (x) → tên mới mà đã đủ NILM_LEARN_CLS_MAX lớp: FULL, tập không đổi → mỗi lớp bỏ mẫu cũ nhất
+ * (chỉ số nhỏ trong smp[]) tới khi còn ≤ NILM_LEARN_PER_CLS → lớp của name đã đủ thì bỏ mẫu cũ nhất của nó →
+ * còn ≥ NILM_TRAIN_MAX mẫu thì FULL (các bước cắt vẫn giữ) → thêm. Tên lớp, n_cls, chỉ số lớp không đổi. Khớp train_learn_add
+ * của python/nilm_ref.py. Bỏ mẫu bằng cách dồn smp[] lên và điền 0 phần đuôi nên vẫn qua nilm_train_valid. */
+APP_MUST_CHECK app_err_t nilm_train_learn_add(nilm_train_t *t, const char *name, const int32_t x[3]);
 
 /* Kiểm bản đọc từ flash: dải n, n_cls, byte dự trữ = 0, tên hợp lệ và không trùng, mỗi lớp ≥ 1 mẫu, cls < n_cls,
  * phần chưa dùng toàn 0. Trang trắng (0xFF) hay ghi dở đều trả false. */

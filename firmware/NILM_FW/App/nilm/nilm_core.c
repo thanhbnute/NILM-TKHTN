@@ -145,7 +145,7 @@ static bool core_on(nilm_core_t *c, nilm_knn_t *k, nilm_train_t *t, const nilm_e
 {
     int8_t dev = -1;
     if (c->learn[0] != '\0') {
-        if (nilm_train_add(t, c->learn, x) == APP_OK) {
+        if (nilm_train_learn_add(t, c->learn, x) == APP_OK) {
             nilm_knn_fit(k, t);
             dev = nilm_train_find(t, c->learn);
             d->learned = true;
