@@ -213,3 +213,21 @@ nhánh `nilm-kwh` tách từ `nilm-c` 2eb67b2. Task 11 (thử trên mạch) khô
   - M6: chưa có test PC cho vòng lặp kWh của svc_storage.
   - M7: dòng `kwh` không có thời điểm.
   - Q1, Q2 như trên.
+
+## Task 11: thử trên mạch (15/12/2026 tối)
+
+- **Bước 1, nạp:** bản Release 5bede30 (60.180 B), chip ID 0x410, kiểm lại khớp.
+  - ST-Link V2 clone lúc đầu lỗi kết nối lúc được lúc không (`DEV_TARGET_CMD_ERR`, `DEV_CONNECT_ERR`, "Cannot connect to access port 0").
+  - Người dùng cắm lại dây SWD thì `flash.py --yes` nạp được ngay lần đầu.
+- **Sau khi khởi động 60 s, chỉ đọc:**
+  - `ver` ra 1.1.0.
+  - `time` ra `- rtc=RUN`: LSE 32,768 kHz có và chạy.
+  - `kwh` ra `load=EMPTY seq=1 next=1 n=5`, đạt.
+  - `stat` có `fr=3038`, `ovr=0`, mọi bộ đếm lỗi bằng 0.
+  - `stat stk`, tính theo byte còn trống: T_Measure 344/768, T_Comm 336/896, T_NILM 320/768, T_Pzem 304/512, T_UI 272/768, T_Storage 184/512, T_Super 240/384, heap 496. Mọi task còn ≥ 35 %, đạt C4.
+  - `kwh dev` ra `sac_laptop:0:3:0`, tức 3 lần bật trong 60 s đầu. Chưa rõ có tải thật hay nhận nhầm, cần theo dõi.
+- **Bước 2, giờ:** `nilm_uart.py -p COM8 time` thoát 0, đọc lại `2026-12-15 21:29:35 rtc=RUN`, đạt.
+  - Sau đó `kwh` ra `ky=2612 dd=15`, `seq` lên 3. Có 2 lần ghi do đổi kỳ từ 0 sang 2612.
+- **Bước 3, nhật ký:**
+  - `kwh save`: `next` lên 4 ngay, `seq` lên sau khi ghi xong.
+  - Lệnh `reset` (reset mềm) rồi đọc lại: `load=OK seq=4 next=4`, `wh=2` còn nguyên, giờ vẫn chạy (21:29:48). Đạt.
