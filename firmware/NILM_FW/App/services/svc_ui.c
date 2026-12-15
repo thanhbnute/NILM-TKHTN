@@ -1,5 +1,6 @@
-/* svc_ui.c — T_UI: ba trang OLED 128×64. Bố cục theo docs/oled (bản vẽ 11/12/2026); bản v1 chưa có NILM nên
- * dòng kWh/tiền của trang TONG thay bằng tần số và Q; giờ thực (RTC) chưa có nên đầu trang ghi thời gian chạy. */
+/* svc_ui.c — T_UI: các trang OLED 128×64 theo docs/oled 01–03 (bản vẽ 15/12/2026): TONG (giờ, P, V/I/PF, kWh hôm nay,
+ * kWh và tiền tháng), THIET BI (từng lớp đã học rồi "Khac"), CHAN DOAN, HE THONG. Chưa có giờ thì đầu trang ghi thời
+ * gian chạy; chưa có giá thì thay tiền bằng "gia?". */
 #include "svc_ui.h"
 
 #include <stdbool.h>
@@ -14,15 +15,19 @@
 #include "bsp_fault.h"
 #include "bsp_i2c.h"
 #include "bsp_io.h"
+#include "bsp_rtc.h"
 #include "bsp_sys.h"
 #include "bsp_wdg.h"
+#include "civil.h"
 #include "dev_ssd1306.h"
 #include "fmt.h"
 #include "meas_frame.h"
 #include "svc_calib.h"
+#include "svc_energy.h"
 #include "svc_meas.h"
 #include "svc_nilm.h"
 #include "svc_pzem.h"
+#include "svc_storage.h"
 
 #define PAGE_TONG   0U
 #define PAGE_DEV    1U
@@ -33,12 +38,15 @@
 #define FLAGS_ERR   0x80000000U
 #define BTN_FLAG(b) (1U << (b))
 #define BTN_SETTLE_MS 20U         /* chờ hết dội phím rồi mới đọc mức chân */
+#define LINE_MAX_CH 21U           /* một dòng font 6x8 tối đa 21 ký tự */
 #define MEAS_STALE_MS 200U        /* khung đo cũ hơn 10 chu kỳ → coi như ADC không chạy */
 
 static osThreadId_t s_tid;
 static svc_ui_stats_t s_stats;
 static uint32_t s_retry_at;
 static uint32_t s_last_press;
+static uint8_t s_dev;     /* chỉ số trang thiết bị đang xem (≥ s_n: trang Khac) */
+static uint8_t s_n;       /* số lớp đã học thấy lần cuối (giữ số cũ khi khóa quá hạn) */
 
 /* Gọi từ ngắt EXTI (qua bsp_io): đánh thức T_UI */
 static void ui_btn_cb(uint8_t btn)
@@ -127,19 +135,135 @@ static const char *warning_text(const MeasFrame *m)
 
 /* ---------------------------------------------------------------- các trang */
 
-/* Trang TONG: thời gian chạy, P chữ lớn, V/I, PF/f, Q hoặc cảnh báo */
+/* Đọc số liệu tổng; khóa quá hạn → false, s về 0 (không giờ, không giá), giữ s_n cũ */
+static bool ui_sum(svc_energy_sum_t *s)
+{
+    if (svc_energy_sum(s) == APP_OK) {
+        s_n = s->n_cls;
+        return true;
+    }
+    *s = (svc_energy_sum_t){0};
+    s->rtc = 0xFFU;
+    return false;
+}
+
+/* Wh → kWh làm tròn: 2 số lẻ (đơn vị 0,01 kWh) hoặc 1 số lẻ (0,1 kWh); không tràn u32 */
+static int32_t wh_to_c(uint32_t wh)
+{
+    return (int32_t)(wh / 10U + ((wh % 10U) >= 5U ? 1U : 0U));
+}
+
+static int32_t wh_to_d(uint32_t wh)
+{
+    return (int32_t)(wh / 100U + ((wh % 100U) >= 50U ? 1U : 0U));
+}
+
+/* Đang học → thanh đảo màu "HOC <tên> <s>s" ở y 55, trả true */
+static bool learn_bar(const svc_nilm_view_t *v)
+{
+    if (v->learn[0] == '\0') {
+        return false;
+    }
+    char b[24];
+    fmt_t f;
+    fmt_init(&f, b, (uint16_t)sizeof b);
+    fmt_str(&f, "HOC ");
+    fmt_str(&f, v->learn);
+    fmt_char(&f, ' ');
+    fmt_u32(&f, (v->learn_left_ms + 999U) / 1000U);
+    fmt_char(&f, 's');
+    dev_ssd1306_fill(0, 54, (uint8_t)(DEV_SSD1306_WIDTH - 1U), (uint8_t)(DEV_SSD1306_HEIGHT - 1U), true);
+    text_center(55, b, (uint8_t)DEV_FONT_6X8, true);
+    return true;
+}
+
+/* Dòng đầu trang TONG: "DD/MM hh:mm" khi có giờ, không thì "UP h:mm:ss"; PA ở cột 15, B<bậc> ở cột 19 */
+static void tong_head(const svc_energy_sum_t *s)
+{
+    char b[24];
+    fmt_t f;
+    fmt_init(&f, b, (uint16_t)sizeof b);
+    if (s->sec != 0U) {
+        civil_t c;
+        civil_from_sec(s->sec, &c);
+        put2(&f, c.d);
+        fmt_char(&f, '/');
+        put2(&f, c.mo);
+        fmt_char(&f, ' ');
+        put2(&f, c.h);
+        fmt_char(&f, ':');
+        put2(&f, c.mi);
+    } else {
+        fmt_str(&f, "UP ");
+        put_uptime(&f, bsp_sys_ms());
+    }
+    text_col(0, 0, b);
+    text_col(15, 0, "PA");
+    if (s->tier != 0U) {
+        fmt_init(&f, b, (uint16_t)sizeof b);
+        fmt_char(&f, 'B');
+        fmt_u32(&f, s->tier);
+        text_col(19, 0, b);
+    }
+}
+
+/* Dòng cuối trang TONG (y 55): thanh cảnh báo, hoặc thanh đang học, hoặc "T<tháng> <kWh>kWh <tiền>d".
+ * Tách hàm riêng vì svc_nilm_view_t cục bộ khá lớn (C2) */
+APP_NOINLINE static void tong_foot(const MeasFrame *m, const svc_energy_sum_t *s)
+{
+    const char *w = warning_text(m);
+    if (w != NULL) {
+        dev_ssd1306_fill(0, 54, (uint8_t)(DEV_SSD1306_WIDTH - 1U), (uint8_t)(DEV_SSD1306_HEIGHT - 1U), true);
+        text_center(55, w, (uint8_t)DEV_FONT_6X8, true);
+        return;
+    }
+    svc_nilm_view_t v;
+    if (svc_nilm_view(&v) == APP_OK && learn_bar(&v)) {
+        return;
+    }
+    char b[LINE_MAX_CH + 1U];   /* tràn thì cắt đuôi, nhưng 3 mức dưới đây đủ cho tới ~1600 kWh (10 A × 1 tháng) */
+    fmt_t f;
+    for (uint8_t lv = 0; lv < 3U; lv++) {   /* mức 0: đủ; 1: kWh bỏ số lẻ; 2: thêm bỏ chữ d. Dừng khi ≤ 21 ký tự */
+        fmt_init(&f, b, (uint16_t)sizeof b);
+        if (s->yymm != 0U) {
+            fmt_char(&f, 'T');
+            put2(&f, s->yymm % 100U);
+        } else {
+            fmt_str(&f, "T--");
+        }
+        fmt_char(&f, ' ');
+        if (lv > 0U || s->wh_total >= 1000000U) {   /* từ 1000 kWh cũng bỏ số lẻ */
+            fmt_u32(&f, s->wh_total / 1000U + ((s->wh_total % 1000U) >= 500U ? 1U : 0U));
+        } else {
+            fmt_fix(&f, wh_to_d(s->wh_total), 1);
+        }
+        fmt_str(&f, "kWh ");
+        if (s->tariff_ok) {
+            fmt_u32_grp(&f, s->vnd, '.');
+            if (lv < 2U) {
+                fmt_char(&f, 'd');
+            }
+        } else {
+            fmt_str(&f, "gia?");
+        }
+        if (f.len <= LINE_MAX_CH) {
+            break;
+        }
+    }
+    text_col(0, 55, b);
+}
+
+/* Trang TONG: giờ, P chữ lớn, V/I/PF, kWh hôm nay, kWh và tiền tháng (hoặc cảnh báo / đang học) */
 APP_NOINLINE static void draw_tong(void)
 {
     MeasFrame m;
     svc_meas_latest(&m);
+    svc_energy_sum_t s;
+    (void)ui_sum(&s);   /* khóa quá hạn: s đã về 0, vẽ như chưa có giờ/giá */
     char b[24];
     fmt_t f;
 
-    fmt_init(&f, b, (uint16_t)sizeof b);
-    fmt_str(&f, "UP ");
-    put_uptime(&f, bsp_sys_ms());
-    text_col(0, 0, b);
-    text_col(19, 0, "PA");
+    tong_head(&s);
     dev_ssd1306_fill(0, 9, (uint8_t)(DEV_SSD1306_WIDTH - 1U), 9, true);
 
     fmt_init(&f, b, (uint16_t)sizeof b);
@@ -154,92 +278,134 @@ APP_NOINLINE static void draw_tong(void)
     fmt_init(&f, b, (uint16_t)sizeof b);
     fmt_fix(&f, div10r(m.v_mV / 10), 1);
     fmt_str(&f, "V ");
-    fmt_fix_w(&f, div10r(m.i_mA), 2, 6);
-    fmt_char(&f, 'A');
-    (void)dev_ssd1306_text(0, 32, b, (uint8_t)DEV_FONT_7X10, false); /* vị trí cuối chữ không cần */
-
-    fmt_init(&f, b, (uint16_t)sizeof b);
-    fmt_str(&f, "PF");
+    fmt_fix(&f, div10r(m.i_mA), 2);
+    fmt_str(&f, "A PF");
     fmt_fix(&f, div10r((int32_t)m.pf_x1000), 2);
-    fmt_char(&f, ' ');
-    fmt_fix_w(&f, (int32_t)m.f_cHz, 2, 6);
-    fmt_str(&f, "Hz");
-    (void)dev_ssd1306_text(0, 43, b, (uint8_t)DEV_FONT_7X10, false); /* vị trí cuối chữ không cần */
+    text_col(0, 32, b);
 
-    const char *w = warning_text(&m);
-    if (w != NULL) {
-        dev_ssd1306_fill(0, 54, (uint8_t)(DEV_SSD1306_WIDTH - 1U), (uint8_t)(DEV_SSD1306_HEIGHT - 1U), true);
-        text_center(55, w, (uint8_t)DEV_FONT_6X8, true);
-    } else {
+    if (s.sec != 0U) {
         fmt_init(&f, b, (uint16_t)sizeof b);
-        fmt_str(&f, "Q");
-        fmt_fix_w(&f, m.q_dvar, 1, 8);
-        fmt_str(&f, " var");
-        (void)dev_ssd1306_text(0, 54, b, (uint8_t)DEV_FONT_7X10, false); /* vị trí cuối chữ không cần */
+        fmt_str(&f, "Hom nay ");
+        fmt_fix_w(&f, wh_to_c(s.wh_day), 2, 6);
+        fmt_str(&f, " kWh");
+        text_col(0, 42, b);
+    } else {
+        text_col(0, 42, "Hom nay --");
     }
+    tong_foot(&m, &s);
 }
 
-/* Dòng cuối trang THIET BI: đang học → thanh đảo màu "HOC <tên> <s>s"; không thì sự kiện gần nhất
- * "+<tên> <P>W" / "-<tên>" ("?" khi không xác định) */
-static void dev_last_line(const svc_nilm_view_t *v)
+/* Dòng cuối trang THIET BI (y 55): đang học → thanh đảo màu; không thì sự kiện gần nhất "+<tên> <P>W" / "-<tên>"
+ * ("?" khi không xác định). Tách hàm riêng vì svc_nilm_view_t cục bộ khá lớn (C2) */
+APP_NOINLINE static void dev_last_line(void)
 {
+    svc_nilm_view_t v;
+    if (svc_nilm_view(&v) != APP_OK || learn_bar(&v) || !v.has_ev) {
+        return;
+    }
     char b[24];
     fmt_t f;
     fmt_init(&f, b, (uint16_t)sizeof b);
-    if (v->learn[0] != '\0') {
-        fmt_str(&f, "HOC ");
-        fmt_str(&f, v->learn);
-        fmt_char(&f, ' ');
-        fmt_u32(&f, (v->learn_left_ms + 999U) / 1000U);
-        fmt_char(&f, 's');
-        dev_ssd1306_fill(0, 54, (uint8_t)(DEV_SSD1306_WIDTH - 1U), (uint8_t)(DEV_SSD1306_HEIGHT - 1U), true);
-        text_center(55, b, (uint8_t)DEV_FONT_6X8, true);
-        return;
-    }
-    if (!v->has_ev) {
-        return;
-    }
-    const bool on = v->last.act == (uint8_t)PROTO_NILM_ACT_ON;
+    const bool on = v.last.act == (uint8_t)PROTO_NILM_ACT_ON;
     fmt_char(&f, on ? '+' : '-');
-    fmt_str(&f, v->last.name[0] != '\0' ? v->last.name : "?");
+    fmt_str(&f, v.last.name[0] != '\0' ? v.last.name : "?");
     if (on) {
         fmt_char(&f, ' ');
-        fmt_i32(&f, div10r(v->last.dp_dW));
+        fmt_i32(&f, div10r(v.last.dp_dW));
         fmt_char(&f, 'W');
     }
     text_col(0, 55, b);
 }
 
-/* Trang THIET BI: thiết bị đang chạy (tối đa NILM_VIEW_RUN) với công suất, rồi sự kiện gần nhất hoặc lượt học */
-APP_NOINLINE static void draw_dev(void)
+/* Dòng tiền của trang thiết bị: "Tien <đồng>d (<‰>%)", chưa có giá "Tien gia? (<‰>%)"; hết chỗ thì bỏ khoảng trắng trước "(", rồi bỏ phần % */
+static void dev_money(const svc_energy_sum_t *s, const svc_energy_dev_t *d)
 {
-    svc_nilm_view_t v;
-    if (svc_nilm_view(&v) != APP_OK) {
+    char b[LINE_MAX_CH + 1U];
+    fmt_t f;
+    fmt_init(&f, b, (uint16_t)sizeof b);
+    fmt_str(&f, "Tien ");
+    if (s->tariff_ok) {
+        fmt_u32_grp(&f, d->vnd, '.');
+        fmt_char(&f, 'd');
+    } else {
+        fmt_str(&f, "gia?");
+    }
+    if (f.len + 8U <= LINE_MAX_CH) {   /* "(100.0%)" dài nhất 8 ký tự; còn chỗ thì thêm khoảng trắng trước */
+        if (f.len + 9U <= LINE_MAX_CH) {
+            fmt_char(&f, ' ');
+        }
+        fmt_char(&f, '(');
+        fmt_fix(&f, (int32_t)d->permille, 1);
+        fmt_str(&f, "%)");
+    }
+    text_col(0, 43, b);
+}
+
+/* Trang một thiết bị (idx < n_cls) hoặc trang Khac (idx ≥ n_cls): tên, trạng thái, P, kWh, tiền */
+APP_NOINLINE static void dev_page(uint8_t idx, const svc_energy_sum_t *s)
+{
+    const bool other = idx >= s->n_cls;
+    svc_energy_dev_t d;
+    char nm[NILM_NAME_LEN] = "Khac";
+    uint8_t cnt = 0;
+    if (svc_energy_dev(other ? (uint8_t)SVC_ENERGY_OTHER : idx, &d) != APP_OK ||
+        (!other && svc_nilm_class(idx, nm, &cnt) != APP_OK)) {
         header_bar("THIET BI  BAN");
         return;
     }
     char b[24];
     fmt_t f;
+    header_bar("THIET BI");
     fmt_init(&f, b, (uint16_t)sizeof b);
-    fmt_str(&f, "THIET BI  n");
-    fmt_u32(&f, v.n_smp);
-    header_bar(b);
-    if (v.n_smp == 0U) {
+    fmt_u32(&f, other ? (uint32_t)s->n_cls + 1U : (uint32_t)idx + 1U);
+    fmt_char(&f, '/');
+    fmt_u32(&f, (uint32_t)s->n_cls + 1U);
+    (void)dev_ssd1306_text(17U * 6U, 0, b, (uint8_t)DEV_FONT_6X8, true); /* vị trí cuối chữ không cần */
+
+    (void)dev_ssd1306_text(0, 11, nm, (uint8_t)DEV_FONT_7X10, false); /* vị trí cuối chữ không cần */
+    if (other) {
+        text_col(12, 12, "chua nhan");
+    } else if (d.on) {
+        dev_ssd1306_fill(96, 11, (uint8_t)(DEV_SSD1306_WIDTH - 1U), 20, true);
+        (void)dev_ssd1306_text(96, 12, " BAT ", (uint8_t)DEV_FONT_6X8, true); /* vị trí cuối chữ không cần */
+    } else {
+        text_col(17, 12, "TAT");
+    }
+
+    fmt_init(&f, b, (uint16_t)sizeof b);
+    fmt_str(&f, "P");
+    fmt_fix_w(&f, div10r((int32_t)d.p_dW), 0, 7);
+    fmt_str(&f, " W");
+    if (!other) {
+        fmt_fix_w(&f, (int32_t)d.n_on, 0, 4);
+        fmt_str(&f, " lan");
+    }
+    text_col(0, 23, b);
+
+    fmt_init(&f, b, (uint16_t)sizeof b);
+    fmt_str(&f, "Thang");
+    fmt_fix_w(&f, wh_to_c(d.wh), 2, 8);
+    fmt_str(&f, " kWh");
+    text_col(0, 33, b);
+    dev_money(s, &d);
+}
+
+/* Trang THIET BI: thiết bị s_dev, hoặc Khac khi s_dev ≥ n; n = 0 → nhắc học; dòng cuối: sự kiện hoặc đang học */
+APP_NOINLINE static void draw_dev(void)
+{
+    svc_energy_sum_t s;
+    if (!ui_sum(&s)) {
+        header_bar("THIET BI  BAN");
+        return;
+    }
+    if (s.n_cls == 0U) {
+        header_bar("THIET BI");
         text_center(16, "CHUA HOC", (uint8_t)DEV_FONT_7X10, false);
         text_center(32, "lenh learn <ten>", (uint8_t)DEV_FONT_6X8, false);
-    } else if (v.n_run == 0U) {
-        text_col(0, 11, "khong co");
     } else {
-        for (uint32_t i = 0; i < v.n_run && i < NILM_VIEW_RUN; i++) {
-            const uint8_t y = (uint8_t)(11U + 10U * i);
-            text_col(0, y, v.run_name[i]);
-            fmt_init(&f, b, (uint16_t)sizeof b);
-            fmt_fix_w(&f, div10r(v.run_p_dW[i]), 0, 6);
-            fmt_char(&f, 'W');
-            text_col(13, y, b);
-        }
+        dev_page(s_dev, &s);
     }
-    dev_last_line(&v);
+    dev_last_line();
 }
 
 /* Một hàng so sánh PA | PZEM: nhãn, hai giá trị (dec chữ số thập phân), sai lệch % (1 chữ số) */
@@ -287,10 +453,10 @@ APP_NOINLINE static void draw_diag(void)
         pz = m;   /* chỉ để có giá trị; không in */
     }
     header_bar("CHAN DOAN  PA | PZEM");
-    diag_row(11, "P", div10r(m.p_dW), div10r(pz.p_dW), have, 0);
-    diag_row(21, "V", div10r(m.v_mV / 10), div10r(pz.v_mV / 10), have, 1);
-    diag_row(31, "I", div10r(m.i_mA), div10r(pz.i_mA), have, 2);
-    diag_row(41, "PF", div10r((int32_t)m.pf_x1000), div10r((int32_t)pz.pf_x1000), have, 2);
+    diag_row(10, "P", div10r(m.p_dW), div10r(pz.p_dW), have, 0);
+    diag_row(19, "V", div10r(m.v_mV / 10), div10r(pz.v_mV / 10), have, 1);
+    diag_row(28, "I", div10r(m.i_mA), div10r(pz.i_mA), have, 2);
+    diag_row(37, "PF", div10r((int32_t)m.pf_x1000), div10r((int32_t)pz.pf_x1000), have, 2);
 
     dsp_frame_out_t o;
     svc_meas_latest_raw(&o);
@@ -299,13 +465,37 @@ APP_NOINLINE static void draw_diag(void)
     char b[24];
     fmt_t f;
     fmt_init(&f, b, (uint16_t)sizeof b);
+    fmt_char(&f, 'f');
+    fmt_fix(&f, (int32_t)m.f_cHz, 2);
+    fmt_str(&f, " Q");
+    fmt_fix(&f, m.q_dvar, 1);
+    text_col(0, 46, b);
+
+    fmt_init(&f, b, (uint16_t)sizeof b);
     fmt_str(&f, "k");
     fmt_i32(&f, c.phase_k_q14);
     fmt_str(&f, " Off ");
     fmt_i32(&f, (o.off_v_q4 + 8) / 16);
     fmt_char(&f, '/');
     fmt_i32(&f, (o.off_i_q4 + 8) / 16);
-    text_col(0, 53, b);
+    text_col(0, 55, b);
+}
+
+/* Hàng "RTC <trạng thái> Flash <lỗi>" của trang HE THONG (tách hàm cho C2) */
+APP_NOINLINE static void sys_rtc_row(uint8_t y)
+{
+    svc_energy_sum_t s;
+    (void)ui_sum(&s);   /* khóa quá hạn → rtc = 0xFF → "?" */
+    svc_storage_stats_t ss;
+    svc_storage_stats(&ss);
+    char b[24];
+    fmt_t f;
+    fmt_init(&f, b, (uint16_t)sizeof b);
+    fmt_str(&f, "RTC ");
+    fmt_str(&f, bsp_rtc_state_name(s.rtc));
+    fmt_str(&f, " Flash ");
+    fmt_u32(&f, ss.errors);
+    text_col(0, y, b);
 }
 
 /* Trang HE THONG: thời gian chạy, nguyên nhân reset, bộ đếm lỗi (E2), lỗi nặng lần trước */
@@ -322,14 +512,14 @@ APP_NOINLINE static void draw_sys(void)
     put_uptime(&f, bsp_sys_ms());
     fmt_str(&f, " R:");
     fmt_str(&f, bsp_fault_reset_name(bsp_fault_reset_cause()));
-    text_col(0, 11, b);
+    text_col(0, 10, b);
 
     fmt_init(&f, b, (uint16_t)sizeof b);
     fmt_str(&f, "Khung ");
     fmt_u32(&f, ms.frames);
     fmt_str(&f, " mat ");
     fmt_u32(&f, ms.overruns + ms.timeouts);
-    text_col(0, 21, b);
+    text_col(0, 19, b);
 
     fmt_init(&f, b, (uint16_t)sizeof b);
     fmt_str(&f, "ADC ");
@@ -338,7 +528,7 @@ APP_NOINLINE static void draw_sys(void)
     fmt_u32(&f, bsp_i2c_error_count());
     fmt_str(&f, " WDG ");
     fmt_u32(&f, bsp_wdg_error_count());
-    text_col(0, 31, b);
+    text_col(0, 28, b);
 
     fmt_init(&f, b, (uint16_t)sizeof b);
     fmt_str(&f, "OLED ");
@@ -346,7 +536,8 @@ APP_NOINLINE static void draw_sys(void)
     fmt_str(&f, " CPU ");
     fmt_fix(&f, (int32_t)(ms.cyc_max / (BSP_SYS_HZ / 1000U * MEAS_FRAME_MS / 1000U)), 1);   /* 0,1 % của 20 ms */
     fmt_str(&f, "%");
-    text_col(0, 41, b);
+    text_col(0, 37, b);
+    sys_rtc_row(46);
 
     fmt_init(&f, b, (uint16_t)sizeof b);
     bsp_fault_rec_t r;
@@ -358,7 +549,7 @@ APP_NOINLINE static void draw_sys(void)
     } else {
         fmt_str(&f, "khong");
     }
-    text_col(0, 53, b);
+    text_col(0, 55, b);
 }
 
 /* ---------------------------------------------------------------- vòng lặp */
@@ -388,7 +579,12 @@ static void handle_buttons(uint32_t fl)
     if (bsp_io_btn_down((uint8_t)BSP_BTN_SELECT) && (now - s_last_press) >= UI_BTN_DEBOUNCE_MS) {
         s_last_press = now;
         s_stats.presses++;
-        s_stats.page = (uint8_t)((s_stats.page + 1U) % PAGE_COUNT);
+        if (s_stats.page == PAGE_DEV && s_dev < s_n) {
+            s_dev++;   /* thiết bị kế; sau thiết bị cuối là Khac (s_dev = s_n) */
+        } else {
+            s_stats.page = (uint8_t)((s_stats.page + 1U) % PAGE_COUNT);
+            s_dev = 0U;
+        }
     }
 }
 
