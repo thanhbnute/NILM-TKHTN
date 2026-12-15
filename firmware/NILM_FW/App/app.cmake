@@ -60,6 +60,7 @@ set(APP_SRC_NILM
     ${APP_DIR}/nilm/nilm_det.c
     ${APP_DIR}/nilm/nilm_energy.c
     ${APP_DIR}/nilm/nilm_knn.c
+    ${APP_DIR}/nilm/nilm_tariff.c
     ${APP_DIR}/nilm/nilm_train.c
 )
 set(APP_SRC_DEVICES
