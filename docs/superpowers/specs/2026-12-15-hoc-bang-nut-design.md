@@ -96,9 +96,11 @@ thiết bị đều đạt 100 % (128/128 đầu-cuối). Cắt còn 10 mẫu kh
 - Danh sách, theo thứ tự: `quat`, `sac_laptop`, `am_dun`, `ban_ui`, `den`, `tu_lanh`, `noi_com`, `may_say_toc`,
   `tivi`, `may_bom`, rồi mục cuối `tb<n>`.
   - `n` là số thứ tự của lớp mới: n_cls + 1.
-  - Tên thiết bị đã học (kể cả 5 lớp đang có như `quat_so3`) cũng hiện trong danh sách, đặt trước 10 tên có sẵn, để học
-    thêm mẫu cho chúng.
-- Đã đủ 6 thiết bị thì chỉ hiện các tên đã học, kèm dòng "DA DU 6 TB".
+  - Danh sách chỉ có 10 tên cố định cộng `tb<n>`. Người dùng chốt 15/12: không đưa tên đã học (như `quat_so3`) vào.
+    Quạt học dưới tên `quat`, ở một số cố định.
+  - Tên trong danh sách trùng một lớp đã học (hiện có `am_dun`, `ban_ui`, `sac_laptop`) thì học thêm mẫu cho lớp đó.
+    Dòng 3 hiện "(da hoc N mau)".
+- Đã đủ 6 thiết bị mà chốt một tên chưa học: hiện "DA DU 6 TB" 2 s, ở lại màn CHỌN TÊN.
 
 **Màn LẤY MẪU**
 ```
