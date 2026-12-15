@@ -59,6 +59,19 @@ void fmt_u32(fmt_t *f, uint32_t v)
     }
 }
 
+void fmt_u32_grp(fmt_t *f, uint32_t v, char sep)
+{
+    char tmp[10];
+    uint8_t n = digits_rev(v, 1U, tmp);
+    while (n > 0U) {
+        n--;
+        fmt_char(f, tmp[n]);
+        if (n != 0U && (n % 3U) == 0U) {
+            fmt_char(f, sep);
+        }
+    }
+}
+
 /* |v| không tràn cả khi v = INT32_MIN */
 static uint32_t abs_u32(int32_t v)
 {

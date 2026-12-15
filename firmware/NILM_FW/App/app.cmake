@@ -27,9 +27,11 @@ set(APP_SRC_COMMON
     ${APP_DIR}/common/alive.c
     ${APP_DIR}/common/app_assert.c
     ${APP_DIR}/common/app_err.c
+    ${APP_DIR}/common/civil.c
     ${APP_DIR}/common/cli_args.c
     ${APP_DIR}/common/crc16.c
     ${APP_DIR}/common/fmt.c
+    ${APP_DIR}/common/nv_log.c
     ${APP_DIR}/common/nv_record.c
     ${APP_DIR}/common/proto.c
 )

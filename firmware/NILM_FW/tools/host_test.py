@@ -5,6 +5,7 @@
 Phần được thử: App/common, App/dsp, App/nilm, App/devices (dev_ssd1306 với bsp_i2c giả, dev_pzem), font third_party.
 Các bước:
   1. Nếu có python/dsp_ref.py: sinh build/host/dsp_vectors.txt (vector so khớp từng bit, Task 4).
+     Nếu có python/energy_ref.py: sinh build/host/energy_vectors.txt (lịch, kWh, tiền; firmware v1.1).
      Nếu có python/nilm_eval.py và data/raw/2026-12-14/nhan.csv: sinh build/host/nilm_vectors.txt (~5 s,
      tự kiểm lại bằng nilm_ref.py) cho test_nilm_vectors.c.
   2. Quét tests/host/test_*.c lấy các dòng TEST(tên) → sinh build/host/test_list.inc cho test_main.c.
@@ -68,6 +69,12 @@ def main() -> int:
         r = subprocess.run([sys.executable, "-I", str(ref), "--vectors", str(OUT / "dsp_vectors.txt")])
         if r.returncode != 0:
             print("host_test: dsp_ref.py --vectors lỗi")
+            return 1
+    eref = ROOT / "python" / "energy_ref.py"
+    if eref.is_file():
+        r = subprocess.run([sys.executable, "-I", str(eref), "--vectors", str(OUT / "energy_vectors.txt")])
+        if r.returncode != 0:
+            print("host_test: energy_ref.py --vectors lỗi")
             return 1
     nilm_eval = ROOT / "python" / "nilm_eval.py"
     nilm_data = ROOT / "data" / "raw" / "2026-12-14"

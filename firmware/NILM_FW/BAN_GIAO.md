@@ -21,10 +21,12 @@ PASS
 | common | `alive.h` | Nhịp "còn sống" của các task cho T_Super (mặt nạ bit, thao tác nguyên tử) | mọi task (alive_beat); app_supervisor (alive_take) | 1 biến uint32_t, chỉ truy cập qua __atomic_* (LDREX/STREX trên Cortex-M3), an toàn giữa task |
 | common | `app_assert.h` | APP_ASSERT: kiểm điều kiện "không thể xảy ra", sai thì dừng có ghi lại vị trí | mọi lớp; app_main.c gọi app_assert_set_handler() lúc khởi động | 1 con trỏ hàm, chỉ ghi lúc khởi động (trước khi có task) |
 | common | `app_err.h` | Mã lỗi chung app_err_t và các thuộc tính trình biên dịch dùng chung | mọi lớp | không có trạng thái |
+| common | `civil.h` | Đổi giây tính từ 2000-01-01 00:00:00 giờ Việt Nam (UTC+7) ↔ năm tháng ngày giờ phút giây | svc_energy (sang ngày, sang tháng), svc_cli (lệnh time) | không có trạng thái; gọi được từ mọi task |
 | common | `cli_args.h` | Tách dòng lệnh thành từ và đọc số nguyên thập phân có kiểm tràn (không dùng stdlib) | svc_cli (T_Comm) | không có trạng thái |
 | common | `crc16.h` | CRC-16/MODBUS (đa thức 0xA001 đảo, giá trị đầu 0xFFFF) | proto (khung UART), nv_record (bản ghi flash), dev_pzem (Modbus-RTU) | không có trạng thái; gọi được từ mọi task |
 | common | `fmt.h` | Ghi số và chuỗi vào bộ đệm có giới hạn, thay cho printf (không float, không cấp phát) | svc_cli (trả lời lệnh), svc_ui (chuỗi cho OLED) | không có trạng thái tĩnh; mỗi bên gọi giữ fmt_t của mình |
 | common | `meas_frame.h` | MeasFrame: một khung đo 20 ms, giao diện chung giữa nguồn đo (ADC/PZEM) và phần còn lại | svc_meas, svc_pzem ghi; svc_ui, svc_comm, svc_storage đọc | truyền bằng bản sao (hàng đợi hoặc hàm đọc có khóa), không chia con trỏ giữa task |
+| common | `nv_log.h` | Chọn ô trong trang flash nhật ký gồm n ô ghi tuần tự (chỉ tính toán, không đụng flash) | svc_storage (trang 63: kWh, tiền) | không có trạng thái; chỉ T_Storage dùng |
 | common | `nv_record.h` | Bản ghi flash có kiểm tra: magic 0x4E56 u16 \| type u8 \| len u8 \| seq u32 \| payload (đệm chẵn) \| crc16 | svc_storage (hiệu chuẩn bản A/B ở trang 60/61, tập học NILM ở trang 62), về sau T_Storage (kWh, v2) | không có trạng thái tĩnh |
 | common | `proto.h` | Khung nhị phân UART: A5 5A \| type \| len u16 LE \| seq u16 LE \| payload \| CRC16-MODBUS LE | svc_comm (T_Comm) gửi MEAS/CAPTURE/REPLAY_OUT, nhận REPLAY_IN | không có trạng thái tĩnh; mỗi bộ đọc là một proto_rx_t do bên gọi giữ |
 | bsp | `bsp_adc.h` | ADC1 (áp, PA0) + ADC2 (dòng, PA1) dual regular simultaneous, TIM3 TRGO 3.200 Hz, DMA vòng 2 × 64 cặp | svc_meas (start, half, callback); svc_cli lệnh "reg" (bsp_adc_read_regs, OWNER_ANY) | callback chạy trong ngắt DMA1_Channel1 (mức 5); nửa đệm được đọc trong lúc DMA ghi nửa kia |
@@ -127,6 +129,24 @@ Hàm public:
 
 - `const char *app_err_str(app_err_t e);` — Tên ngắn không dấu của mã lỗi, ví dụ "CRC"; mã ngoài bảng trả "?"
 
+### `App/common/civil.h` — Đổi giây tính từ 2000-01-01 00:00:00 giờ Việt Nam (UTC+7) ↔ năm tháng ngày giờ phút giây
+
+- **Lớp:** common
+- **Vào/Ra:** u32 giây ↔ civil_t; chuỗi "YYYY-MM-DD" và "HH:MM:SS" → giây; civil_t → "YYYY-MM-DD HH:MM:SS"
+- **Gọi từ:** svc_energy (sang ngày, sang tháng), svc_cli (lệnh time)
+- **Dùng chung:** không có trạng thái; gọi được từ mọi task
+- **Lỗi:** civil_to_sec và civil_parse trả APP_ERR_PARAM khi năm ngoài 2000–2099 hoặc ngày giờ sai
+- **Hằng số:** CIVIL_STR_LEN
+- **Cách thử:** test_civil.c (civil_vec khớp python/energy_ref.py, civil_parse_*, civil_format_pads)
+
+Hàm public:
+
+- `void civil_from_sec(uint32_t sec, civil_t *c);` — Mọi giá trị u32 đều đổi được (tới năm 2136); không có lịch năm nhuận nào bị bỏ sót
+- `APP_MUST_CHECK app_err_t civil_to_sec(const civil_t *c, uint32_t *sec);` — APP_ERR_PARAM: năm ngoài 2000–2099, tháng/ngày/giờ/phút/giây sai (kể cả 29/2 năm không nhuận)
+- `APP_MUST_CHECK app_err_t civil_parse(const char *date, const char *time, uint32_t *sec);` — date đúng 10 ký tự "YYYY-MM-DD", time đúng 8 ký tự "HH:MM:SS"; sai khuôn dạng thì APP_ERR_PARAM, rồi gọi civil_to_sec
+- `void civil_format(const civil_t *c, char out[CIVIL_STR_LEN]);` — Ghi "YYYY-MM-DD HH:MM:SS" kèm '\0' (đủ CIVIL_STR_LEN byte)
+- `uint16_t civil_yymm(const civil_t *c);` — Số kỳ tháng: (y − 2000)·100 + mo, ví dụ 2026-12 → 2612
+
 ### `App/common/cli_args.h` — Tách dòng lệnh thành từ và đọc số nguyên thập phân có kiểm tràn (không dùng stdlib)
 
 - **Lớp:** common
@@ -166,7 +186,7 @@ Hàm public:
 - **Dùng chung:** không có trạng thái tĩnh; mỗi bên gọi giữ fmt_t của mình
 - **Lỗi:** hết chỗ → cắt bớt, đặt overflow = true (không bao giờ ghi quá cap)
 - **Hằng số:** không
-- **Cách thử:** test_common.c (fmt_fix_values, fmt_overflow_truncates, fmt_ints_hex_width, fmt_line_end_always_terminates)
+- **Cách thử:** test_common.c (fmt_fix_values, fmt_overflow_truncates, fmt_ints_hex_width, fmt_line_end_always_terminates, fmt_u32_grp_inserts_dots in test_civil.c)
 
 Hàm public:
 
@@ -175,6 +195,7 @@ Hàm public:
 - `void fmt_char(fmt_t *f, char c);` — Nối 1 ký tự
 - `void fmt_u32(fmt_t *f, uint32_t v);` — Nối số không dấu hệ 10
 - `void fmt_i32(fmt_t *f, int32_t v);` — Nối số có dấu hệ 10
+- `void fmt_u32_grp(fmt_t *f, uint32_t v, char sep);` — Nối số không dấu có ký tự phân cách hàng nghìn, ví dụ (98500, '.') → "98.500"
 - `void fmt_fix(fmt_t *f, int32_t v, uint8_t dec);` — Nối v / 10^dec với đúng dec chữ số lẻ, ví dụ (-1234, 2) → "-12.34", (5, 3) → "0.005"; dec ≤ 9
 - `void fmt_fix_w(fmt_t *f, int32_t v, uint8_t dec, uint8_t width);` — Như fmt_fix nhưng căn phải trong width ký tự (đệm khoảng trắng bên trái; dài hơn thì không cắt)
 - `void fmt_hex32(fmt_t *f, uint32_t v, uint8_t digits);` — Nối v dạng hex chữ hoa, đúng digits chữ số (1..8), không có "0x"
@@ -189,6 +210,21 @@ Hàm public:
 - **Lỗi:** flags (VALID, CLIPPED, VLOSS, STALE) cho biết khung dùng được tới đâu
 - **Hằng số:** MEAS_FRAME_VERSION, MEAS_SRC_*, MEAS_FLAG_*
 - **Cách thử:** test_common.c (meas_frame_layout); python/nilm_proto.py giải cùng bố cục
+
+### `App/common/nv_log.h` — Chọn ô trong trang flash nhật ký gồm n ô ghi tuần tự (chỉ tính toán, không đụng flash)
+
+- **Lớp:** common
+- **Vào/Ra:** trạng thái và seq của n ô → ô mới nhất (best), ô trắng kế tiếp (next); kế hoạch ghi/xóa
+- **Gọi từ:** svc_storage (trang 63: kWh, tiền)
+- **Dùng chung:** không có trạng thái; chỉ T_Storage dùng
+- **Lỗi:** nv_log_plan trả APP_ERR_FULL khi ghi khẩn mà trang đã hết ô (khẩn không được xóa)
+- **Hằng số:** NV_LOG_BLANK, NV_LOG_BAD, NV_LOG_OK
+- **Cách thử:** test_civil.c (nv_log_scan_*, nv_log_plan_*); rút phích thật khi chạy trên mạch
+
+Hàm public:
+
+- `void nv_log_scan(const uint8_t *st, const uint32_t *seq, uint8_t n, uint8_t *best, uint8_t *next);` — st[k] ∈ {NV_LOG_*}, seq[k] chỉ có nghĩa khi st[k] == NV_LOG_OK. best = ô OK có seq lớn nhất (seq bằng nhau lấy ô đứng sau); không có ô OK thì n. next = ô ngay sau ô không BLANK cuối cùng (ô hỏng cũng tính là đã dùng, không ghi đè); cả trang BLANK thì 0.
+- `APP_MUST_CHECK app_err_t nv_log_plan(uint8_t next, uint8_t n, bool urgent, bool *erase, uint8_t *slot);` — Kế hoạch ghi một bản ghi. Khẩn: next < n thì ghi ô next, không xóa; ngược lại APP_ERR_FULL. Thường: next ≥ n − 1 thì xóa trang rồi ghi ô 0 (chừa ô cuối cho ghi khẩn); ngược lại ghi ô next.
 
 ### `App/common/nv_record.h` — Bản ghi flash có kiểm tra: magic 0x4E56 u16 | type u8 | len u8 | seq u32 | payload (đệm chẵn) | crc16
 
