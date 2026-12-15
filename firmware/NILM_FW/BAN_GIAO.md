@@ -7,7 +7,7 @@ Quy tắc và cách đọc: `docs/04_QuyTac_Firmware.md`.
 
 ```
 size_report: Debug/NILM_FW.elf
-  Flash:  60180 / 61440 B (97.9 %), kết thúc 0x0800EB14 (vùng lưu trữ từ 0x0800F000)
+  Flash:  60404 / 61440 B (98.3 %), kết thúc 0x0800EBF4 (vùng lưu trữ từ 0x0800F000)
   RAM  :  19072 / 19456 B (98.0 %): .data 20, .bss 18020, ._user_heap_stack 1028
 PASS
 ```
@@ -681,8 +681,8 @@ Hàm public:
 - **Vào/Ra:** tên lớp + đặc trưng → mẫu; bố cục byte khớp train_bytes của python/nilm_eval.py (little-endian, không đệm)
 - **Gọi từ:** nilm_knn, nilm_core; svc_nilm (lệnh CLI, nạp/lưu trang flash 62)
 - **Dùng chung:** struct do bên gọi giữ (svc_nilm giữ sau mutex)
-- **Lỗi:** nilm_train_add trả PARAM/RANGE/FULL và không đổi gì khi lỗi; nilm_train_valid kiểm bản đọc từ flash (E5)
-- **Hằng số:** NILM_TRAIN_MAX, NILM_CLASS_MAX, NILM_NAME_LEN, NILM_FEAT_MAX (app_config.h)
+- **Lỗi:** nilm_train_add trả PARAM/RANGE/FULL và không đổi gì khi lỗi (nilm_train_learn_add: FULL ở bước cắt thì tập đã cắt); nilm_train_valid kiểm bản đọc từ flash (E5)
+- **Hằng số:** NILM_TRAIN_MAX, NILM_CLASS_MAX, NILM_LEARN_CLS_MAX, NILM_LEARN_PER_CLS, NILM_NAME_LEN, NILM_FEAT_MAX (app_config.h)
 - **Cách thử:** test_nilm.c (nilm_train_*), test_nilm_vectors.c (nilm_vec_knn); CRC so với python/tests/test_nilm_eval.py
 
 Hàm public:
@@ -691,6 +691,7 @@ Hàm public:
 - `bool nilm_train_name_ok(const char *name);` — Tên lớp hợp lệ: 1–11 ký tự [a-z0-9_]
 - `int8_t nilm_train_find(const nilm_train_t *t, const char *name);` — Chỉ số lớp có tên name; -1 nếu không có
 - `APP_MUST_CHECK app_err_t nilm_train_add(nilm_train_t *t, const char *name, const int32_t x[3]);` — Thêm một mẫu x = (|ΔP|, |ΔQ|, |Δh3|) cho lớp name (lớp mới nếu chưa có). APP_ERR_PARAM: tên sai luật; APP_ERR_RANGE: x ngoài 0…NILM_FEAT_MAX; APP_ERR_FULL: đã đủ 64 mẫu hoặc cần lớp thứ 9. Lỗi thì tập học giữ nguyên (không để lại lớp rỗng).
+- `APP_MUST_CHECK app_err_t nilm_train_learn_add(nilm_train_t *t, const char *name, const int32_t x[3]);` — Thêm một mẫu từ đường học bằng nút, theo giới hạn NILM_LEARN_CLS_MAX lớp × NILM_LEARN_PER_CLS mẫu. Thứ tự luật: PARAM (tên) → RANGE (x) → tên mới mà đã đủ NILM_LEARN_CLS_MAX lớp: FULL, tập không đổi → mỗi lớp bỏ mẫu cũ nhất (chỉ số nhỏ trong smp[]) tới khi còn ≤ NILM_LEARN_PER_CLS → lớp của name đã đủ thì bỏ mẫu cũ nhất của nó → còn ≥ NILM_TRAIN_MAX mẫu thì FULL (các bước cắt vẫn giữ) → thêm. Tên lớp, n_cls, chỉ số lớp không đổi. Khớp train_learn_add của python/nilm_ref.py. Bỏ mẫu bằng cách dồn smp[] lên và điền 0 phần đuôi nên vẫn qua nilm_train_valid.
 - `bool nilm_train_valid(const nilm_train_t *t);` — Kiểm bản đọc từ flash: dải n, n_cls, byte dự trữ = 0, tên hợp lệ và không trùng, mỗi lớp ≥ 1 mẫu, cls < n_cls, phần chưa dùng toàn 0. Trang trắng (0xFF) hay ghi dở đều trả false.
 - `uint8_t nilm_train_count(const nilm_train_t *t, uint8_t cls);` — Số mẫu của lớp cls
 - `uint16_t nilm_train_crc(const nilm_train_t *t);` — CRC16-MODBUS của cả 612 B (so với crc của python/nilm_eval.py train_crc)
@@ -877,7 +878,7 @@ Hàm public:
 - `APP_MUST_CHECK app_err_t svc_nilm_add(const char *name, const int32_t x[3]);` — Thêm 1 mẫu học x = (|ΔP| 0,1 W, |ΔQ| 0,1 var, |Δh3| mA) cho lớp name; T_NILM fit lại ở khung kế tiếp. Lỗi của nilm_train_add (PARAM/RANGE/FULL) hoặc APP_ERR_TIMEOUT.
 - `APP_MUST_CHECK app_err_t svc_nilm_clear(void);` — Xóa tập học và trạng thái chạy (chưa ghi flash)
 - `APP_MUST_CHECK app_err_t svc_nilm_reset(void);` — Chỉ xóa trạng thái chạy (Decimator, Nilm, lượt học); giữ tập học
-- `APP_MUST_CHECK app_err_t svc_nilm_learn(const char *name);` — Học ở sự kiện BẬT kế tiếp với tên name; NULL hoặc "" = hủy học. APP_ERR_PARAM: tên sai luật; APP_ERR_FULL: tập học đã đủ mẫu hoặc cần lớp mới khi đã đủ lớp.
+- `APP_MUST_CHECK app_err_t svc_nilm_learn(const char *name);` — Học ở sự kiện BẬT kế tiếp với tên name; NULL hoặc "" = hủy học. APP_ERR_PARAM: tên sai luật; APP_ERR_FULL: tên mới mà tập học đã đủ NILM_LEARN_CLS_MAX (6) lớp.
 - `APP_MUST_CHECK app_err_t svc_nilm_status(svc_nilm_status_t *st);` — Chép số đếm và tình trạng tập học vào st
 - `APP_MUST_CHECK app_err_t svc_nilm_view(svc_nilm_view_t *v);` — Chép ảnh chụp cho trang OLED vào v
 - `APP_MUST_CHECK app_err_t svc_nilm_class(uint8_t cls, char name[NILM_NAME_LEN], uint8_t *count);` — Tên và số mẫu của lớp cls; APP_ERR_RANGE khi cls ≥ số lớp
@@ -996,7 +997,7 @@ Tổng ngăn xếp task: 4608 B.
 
 | Tên | Giá trị | Ghi chú |
 |---|---|---|
-| `APP_FW_VERSION_STR` | `"1.1.0"` | 1.1: nhật ký kWh ở trang 63 (bố cục flash đổi) |
+| `APP_FW_VERSION_STR` | `"1.2.0"` | 1.2: học và xóa bằng nút; 1.1: nhật ký kWh ở trang 63 (bố cục flash đổi) |
 | `MEAS_FS_HZ` | `3200U` | tần số lấy mẫu mỗi kênh |
 | `MEAS_N_PER_FRAME` | `64U` | số cặp mẫu mỗi khung (20 ms ở 50 Hz) |
 | `MEAS_FRAME_MS` | `20U` | chu kỳ khung |
@@ -1062,6 +1063,8 @@ Tổng ngăn xếp task: 4608 B.
 | `NILM_TRAIN_MAX` | `64U` | tập học tối đa 64 mẫu … |
 | `NILM_CLASS_MAX` | `8U` | … 8 lớp … |
 | `NILM_NAME_LEN` | `12U` | … tên ≤ 11 ký tự [a-z0-9_] + '\0' |
+| `NILM_LEARN_CLS_MAX` | `6U` | học bằng nút: ≤ 6 lớp … |
+| `NILM_LEARN_PER_CLS` | `10U` | … mỗi lớp ≤ 10 mẫu (cũ nhất bị bỏ). Đường upload từ PC vẫn 8 lớp / 64 mẫu |
 | `KWH_DT_MAX_MS` | `2000U` | khoảng giữa 2 khung kẹp ở đây (mất khung, quay vòng ms) |
 | `KWH_P_MAX_DW` | `65535` | P và mức từng thiết bị kẹp ở đây (6,5535 kW; P·Δt ≤ 65.535 × 2.000 vừa u32) |
 | `KWH_BIND_WAIT_S` | `30U` | tập học ít lớp hơn lúc đã gắn: chờ chừng này giây rồi gắn lại (xóa kWh từng thiết bị) |

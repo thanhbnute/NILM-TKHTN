@@ -98,6 +98,55 @@ app_err_t nilm_train_add(nilm_train_t *t, const char *name, const int32_t x[3])
     return APP_OK;
 }
 
+/* Bỏ mẫu thứ k: dồn smp[k+1..] lên một ô, điền 0 ô cuối */
+static void train_drop(nilm_train_t *t, uint32_t k)
+{
+    for (uint32_t i = k; i + 1U < t->n; i++) {
+        t->smp[i] = t->smp[i + 1U];
+    }
+    memset(&t->smp[t->n - 1U], 0, sizeof t->smp[0]);
+    t->n--;
+}
+
+/* Bỏ mẫu cũ nhất (chỉ số nhỏ nhất) của lớp c */
+static void train_drop_oldest(nilm_train_t *t, uint8_t c)
+{
+    for (uint32_t i = 0; i < t->n; i++) {
+        if (t->smp[i].cls == c) {
+            train_drop(t, i);
+            return;
+        }
+    }
+}
+
+app_err_t nilm_train_learn_add(nilm_train_t *t, const char *name, const int32_t x[3])
+{
+    if (!nilm_train_name_ok(name)) {
+        return APP_ERR_PARAM;
+    }
+    for (uint32_t k = 0; k < 3U; k++) {
+        if (x[k] < 0 || x[k] > NILM_FEAT_MAX) {
+            return APP_ERR_RANGE;
+        }
+    }
+    const int8_t found = nilm_train_find(t, name);
+    if (found < 0 && t->n_cls >= NILM_LEARN_CLS_MAX) {
+        return APP_ERR_FULL;
+    }
+    for (uint8_t c = 0; c < t->n_cls; c++) {
+        while (nilm_train_count(t, c) > NILM_LEARN_PER_CLS) {
+            train_drop_oldest(t, c);
+        }
+    }
+    if (found >= 0 && nilm_train_count(t, (uint8_t)found) >= NILM_LEARN_PER_CLS) {
+        train_drop_oldest(t, (uint8_t)found);
+    }
+    if (t->n >= NILM_TRAIN_MAX) {
+        return APP_ERR_FULL;
+    }
+    return nilm_train_add(t, name, x);
+}
+
 uint8_t nilm_train_count(const nilm_train_t *t, uint8_t cls)
 {
     uint8_t cnt = 0;

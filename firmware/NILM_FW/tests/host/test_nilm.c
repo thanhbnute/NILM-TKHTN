@@ -199,6 +199,138 @@ TEST(nilm_train_add_limits)
     CHECK(nilm_train_valid(&t));
 }
 
+/* ---- Tập học: giới hạn 6 lớp x 10 mẫu (khớp TestLearnAdd của python/tests/test_nilm_ref.py) */
+/* Dựng tập bằng nilm_train_add: lớp c (theo thứ tự names) có cnt[c] mẫu, mẫu thứ i có x = {c*100+i, 0, 0} */
+static void learn_mk(nilm_train_t *t, const char *const *names, const uint8_t *cnt, uint32_t ncls)
+{
+    nilm_train_clear(t);
+    for (uint32_t c = 0; c < ncls; c++) {
+        for (uint32_t i = 0; i < cnt[c]; i++) {
+            const int32_t x[3] = {(int32_t)(c * 100U + i), 0, 0};
+            CHECK_EQ(nilm_train_add(t, names[c], x), APP_OK);
+        }
+    }
+}
+
+/* dp_dW của các mẫu lớp cls theo thứ tự trong smp[], ghi vào out; trả số mẫu */
+static uint32_t learn_dp_of(const nilm_train_t *t, uint8_t cls, uint16_t *out)
+{
+    uint32_t k = 0;
+    for (uint32_t i = 0; i < t->n; i++) {
+        if (t->smp[i].cls == cls) {
+            out[k++] = t->smp[i].dp_dW;
+        }
+    }
+    return k;
+}
+
+TEST(nilm_train_learn_new_class_into_empty)
+{
+    nilm_train_t t;
+    nilm_train_clear(&t);
+    const int32_t x[3] = {100, 10, 5};
+    CHECK_EQ(nilm_train_learn_add(&t, "den", x), APP_OK);
+    CHECK_EQ(t.n, 1);
+    CHECK_EQ(t.n_cls, 1);
+    CHECK_EQ(t.smp[0].dp_dW, 100);
+    CHECK_EQ(t.smp[0].dq_dvar, 10);
+    CHECK_EQ(t.smp[0].dh3_mA, 5);
+    CHECK(nilm_train_valid(&t));
+}
+
+TEST(nilm_train_learn_trims_old_set_and_adds_sixth)     /* tập 14/12: 13/11/11/15/13 */
+{
+    static const char *const nm[5] = {"am_dun", "ban_ui", "sac_laptop", "quat_so3", "quat_so1"};
+    static const uint8_t cnt[5] = {13, 11, 11, 15, 13};
+    nilm_train_t t;
+    learn_mk(&t, nm, cnt, 5);
+    CHECK_EQ(t.n, 63);
+    const int32_t x[3] = {7, 7, 7};
+    CHECK_EQ(nilm_train_learn_add(&t, "quat", x), APP_OK);
+    CHECK_EQ(t.n, 51);
+    CHECK_EQ(t.n_cls, 6);
+    uint16_t dp[NILM_TRAIN_MAX];
+    CHECK_EQ(learn_dp_of(&t, 0, dp), 10);                /* am_dun còn 10 mẫu mới nhất: 3..12 */
+    for (uint32_t i = 0; i < 10U; i++) {
+        CHECK_EQ(dp[i], 3U + i);
+    }
+    CHECK_EQ(t.smp[t.n - 1U].dp_dW, 7);
+    CHECK_EQ(t.smp[t.n - 1U].cls, 5);
+    CHECK(nilm_train_valid(&t));
+}
+
+TEST(nilm_train_learn_full_class_drops_its_oldest)
+{
+    static const char *const nm[2] = {"den", "tivi"};
+    static const uint8_t cnt[2] = {10, 3};
+    nilm_train_t t;
+    learn_mk(&t, nm, cnt, 2);
+    const int32_t x[3] = {9, 9, 9};
+    CHECK_EQ(nilm_train_learn_add(&t, "den", x), APP_OK);
+    uint16_t dp[NILM_TRAIN_MAX];
+    CHECK_EQ(learn_dp_of(&t, 0, dp), 10);                /* den giữ 1..9 rồi 9 */
+    for (uint32_t i = 0; i < 9U; i++) {
+        CHECK_EQ(dp[i], 1U + i);
+    }
+    CHECK_EQ(dp[9], 9);
+    CHECK_EQ(t.n, 13);
+    CHECK(nilm_train_valid(&t));
+}
+
+TEST(nilm_train_learn_seventh_class_refused_unchanged)
+{
+    static const char *const nm[6] = {"c0", "c1", "c2", "c3", "c4", "c5"};
+    static const uint8_t cnt[6] = {11, 11, 10, 10, 10, 10};     /* 62 <= 64 */
+    nilm_train_t t;
+    nilm_train_t before;
+    learn_mk(&t, nm, cnt, 6);
+    before = t;
+    const int32_t x[3] = {1, 1, 1};
+    CHECK_EQ(nilm_train_learn_add(&t, "tivi", x), APP_ERR_FULL);
+    CHECK(memcmp(&t, &before, sizeof t) == 0);          /* không cắt khi FULL ở bước 3 */
+}
+
+TEST(nilm_train_learn_existing_name_ok_when_six_classes)
+{
+    static const char *const nm[6] = {"c0", "c1", "c2", "c3", "c4", "c5"};
+    static const uint8_t cnt[6] = {2, 2, 2, 2, 2, 2};
+    nilm_train_t t;
+    learn_mk(&t, nm, cnt, 6);
+    const int32_t x[3] = {5, 5, 5};
+    CHECK_EQ(nilm_train_learn_add(&t, "c0", x), APP_OK);
+    CHECK_EQ(nilm_train_count(&t, 0), 3);
+    CHECK_EQ(t.n_cls, 6);
+    CHECK(nilm_train_valid(&t));
+}
+
+TEST(nilm_train_learn_uploaded_eight_classes)           /* tập tải từ PC: 8 lớp x 8 = 64 */
+{
+    static const char *const nm[8] = {"c0", "c1", "c2", "c3", "c4", "c5", "c6", "c7"};
+    static const uint8_t cnt[8] = {8, 8, 8, 8, 8, 8, 8, 8};
+    nilm_train_t t;
+    learn_mk(&t, nm, cnt, 8);
+    const int32_t x[3] = {1, 1, 1};
+    CHECK_EQ(nilm_train_learn_add(&t, "den", x), APP_ERR_FULL);
+    CHECK_EQ(nilm_train_learn_add(&t, "c3", x), APP_ERR_FULL);   /* bước 6: 64 mẫu, không lớp nào > 10 */
+    CHECK_EQ(t.n, 64);
+    CHECK(nilm_train_valid(&t));
+}
+
+TEST(nilm_train_learn_bad_input_unchanged)
+{
+    static const char *const nm[1] = {"den"};
+    static const uint8_t cnt[1] = {2};
+    nilm_train_t t;
+    nilm_train_t before;
+    learn_mk(&t, nm, cnt, 1);
+    before = t;
+    const int32_t ok[3] = {1, 1, 1};
+    const int32_t big[3] = {NILM_FEAT_MAX + 1, 0, 0};
+    CHECK_EQ(nilm_train_learn_add(&t, "Quat", ok), APP_ERR_PARAM);
+    CHECK_EQ(nilm_train_learn_add(&t, "den", big), APP_ERR_RANGE);
+    CHECK(memcmp(&t, &before, sizeof t) == 0);
+}
+
 TEST(nilm_train_valid_rejects_corrupt)
 {
     nilm_train_t t;
@@ -443,8 +575,9 @@ TEST(nilm_core_learn_full_cancels)
 {
     static core_run_t r;
     core_run_init(&r);
-    for (uint32_t i = 0; i < NILM_TRAIN_MAX; i++) {
-        train_add3(&r.train, "a", 10000, 100, 0);
+    static const char *const nm[8] = {"c0", "c1", "c2", "c3", "c4", "c5", "c6", "c7"};
+    for (uint32_t i = 0; i < NILM_TRAIN_MAX; i++) {      /* tập tải từ PC: 8 lớp x 8 mẫu; học bằng nút giới hạn 6 lớp */
+        train_add3(&r.train, nm[i / 8U], 10000, 100, 0);
     }
     nilm_knn_fit(&r.knn, &r.train);
     nilm_core_learn(&r.core, "x");
@@ -452,11 +585,11 @@ TEST(nilm_core_learn_full_cancels)
     core_feed(&r, 30U, 2620, 1650, 5);
     CHECK_EQ(r.n_dec, 1);
     CHECK_EQ(r.last.act, NILM_ACT_ON);
-    CHECK(!r.last.learned);                              /* đầy: hủy học, phân lớp như thường */
+    CHECK(!r.last.learned);                              /* tên mới khi đã ≥ 6 lớp: hủy học, phân lớp như thường */
     CHECK_EQ(r.last.cls, -1);
     CHECK_EQ(r.core.learn[0], '\0');
     CHECK_EQ(r.train.n, 64);
-    CHECK_EQ(r.train.n_cls, 1);
+    CHECK_EQ(r.train.n_cls, 8);
 }
 
 TEST(nilm_core_reon_keeps_order)

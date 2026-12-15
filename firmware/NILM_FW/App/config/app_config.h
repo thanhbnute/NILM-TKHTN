@@ -10,7 +10,7 @@
 #define APP_CONFIG_H
 
 /* Phiên bản firmware, in ra bởi lệnh "ver" và trang HỆ THỐNG */
-#define APP_FW_VERSION_STR "1.1.0"   /* 1.1: nhật ký kWh ở trang 63 (bố cục flash đổi) */
+#define APP_FW_VERSION_STR "1.2.0"   /* 1.2: học và xóa bằng nút; 1.1: nhật ký kWh ở trang 63 (bố cục flash đổi) */
 
 /* ---- Lấy mẫu (khớp CubeMX: TIM3 PSC 0, ARR 22499 ở 72 MHz) */
 #define MEAS_FS_HZ           3200U   /* tần số lấy mẫu mỗi kênh */
@@ -87,6 +87,8 @@
 #define NILM_TRAIN_MAX          64U     /* tập học tối đa 64 mẫu … */
 #define NILM_CLASS_MAX          8U      /* … 8 lớp … */
 #define NILM_NAME_LEN           12U     /* … tên ≤ 11 ký tự [a-z0-9_] + '\0' */
+#define NILM_LEARN_CLS_MAX      6U      /* học bằng nút: ≤ 6 lớp … */
+#define NILM_LEARN_PER_CLS      10U     /* … mỗi lớp ≤ 10 mẫu (cũ nhất bị bỏ). Đường upload từ PC vẫn 8 lớp / 64 mẫu */
 
 /* ---- kWh và tiền điện (nilm_energy) */
 #define KWH_DT_MAX_MS           2000U   /* khoảng giữa 2 khung kẹp ở đây (mất khung, quay vòng ms) */
