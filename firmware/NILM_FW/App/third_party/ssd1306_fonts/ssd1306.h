@@ -9,7 +9,7 @@
 
 #define SSD1306_INCLUDE_FONT_6x8
 #define SSD1306_INCLUDE_FONT_7x10
-#define SSD1306_INCLUDE_FONT_11x18
+/* Font 11x18 không biên dịch nữa: dev_ssd1306 dùng bộ con 14 ký tự ở App/devices/dev_font11.c */
 
 typedef struct {
     const uint8_t width;              /* độ rộng ký tự (điểm) */

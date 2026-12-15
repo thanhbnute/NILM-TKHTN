@@ -6,6 +6,7 @@
 
 #include "app_config.h"
 #include "bsp_i2c.h"
+#include "dev_font11.h"
 #include "ssd1306_fonts.h"
 
 #define CTRL_CMD     0x00U   /* byte điều khiển: tiếp theo là lệnh */
@@ -15,10 +16,13 @@
 
 static uint8_t s_fb[FB_SIZE];
 
+/* Font 11x18 chỉ còn bộ con 14 ký tự (dev_font11); data = NULL, glyph lấy qua dev_font11_glyph */
+static const SSD1306_Font_t s_font11 = {DEV_FONT11_W, DEV_FONT11_ROWS, NULL, NULL};
+
 static const SSD1306_Font_t *font_of(uint8_t font)
 {
     if (font == DEV_FONT_11X18) {
-        return &Font_11x18;
+        return &s_font11;
     }
     if (font == DEV_FONT_7X10) {
         return &Font_7x10;
@@ -97,10 +101,10 @@ uint8_t dev_ssd1306_text(uint8_t x, uint8_t y, const char *s, uint8_t font, bool
         if (ch < 32U || ch > 126U) {
             ch = (uint8_t)'?';
         }
-        const uint16_t *rows = &f->data[(uint32_t)(ch - 32U) * f->height];
+        const uint16_t *rows = (f == &s_font11) ? dev_font11_glyph((char)ch) : &f->data[(uint32_t)(ch - 32U) * f->height];
         for (uint32_t r = 0; r < f->height; r++) {
             for (uint32_t c = 0; c < f->width; c++) {
-                bool on = ((uint32_t)(rows[r] << c) & 0x8000U) != 0U;
+                bool on = (rows != NULL) && (((uint32_t)(rows[r] << c) & 0x8000U) != 0U);   /* ngoài bộ: ô trống */
                 pixel(cx + c, (uint32_t)y + r, on != inv);
             }
         }
