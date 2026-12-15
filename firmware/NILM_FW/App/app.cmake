@@ -69,6 +69,7 @@ set(APP_SRC_NILM
 set(APP_SRC_DEVICES
     ${APP_DIR}/devices/dev_pzem.c
     ${APP_DIR}/devices/dev_font11.c
+    ${APP_DIR}/devices/dev_font7.c
     ${APP_DIR}/devices/dev_ssd1306.c
 )
 set(APP_SRC_THIRD_PARTY

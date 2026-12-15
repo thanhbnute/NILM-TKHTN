@@ -13,8 +13,9 @@ File lấy nguyên bản, không sửa:
 
 File của nhóm:
 
-- `ssd1306.h`: shim, chỉ khai báo `SSD1306_Font_t` và bật 2 font 6x8, 7x10.
+- `ssd1306.h`: shim, chỉ khai báo `SSD1306_Font_t` và bật font 6x8.
 - `App/devices/dev_font11.c`: font 11x18 chỉ còn bộ con 14 ký tự " -.0123456789W" (glyph chép nguyên từng byte từ `ssd1306_fonts.c`, có test so với bản gốc); người dùng chọn 15/12/2026 để giảm flash.
+- `App/devices/dev_font7.c`: font 7x10 chỉ còn bộ con 44 ký tự " 0-9 A C H K O U _ a-z" (tên lớp `[a-z0-9_]`, "Khac", "CHUA HOC"; glyph chép nguyên từng byte từ `ssd1306_fonts.c`, có test so với bản gốc); người dùng chọn 16/12/2026 để đủ flash cho học bằng nút.
 
 Không dùng driver `ssd1306.c` gốc vì nó chờ `HAL_MAX_DELAY` và bỏ qua kết quả HAL (trái quy tắc D4, E1).
 Driver của nhóm là `App/devices/dev_ssd1306.c`, chỉ đọc bảng font theo cách của bản gốc:

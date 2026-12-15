@@ -7,7 +7,7 @@ Quy tắc và cách đọc: `docs/04_QuyTac_Firmware.md`.
 
 ```
 size_report: Debug/NILM_FW.elf
-  Flash:  60960 / 61440 B (99.2 %), kết thúc 0x0800EE20 (vùng lưu trữ từ 0x0800F000)
+  Flash:  60032 / 61440 B (97.7 %), kết thúc 0x0800EA80 (vùng lưu trữ từ 0x0800F000)
   RAM  :  19088 / 19456 B (98.1 %): .data 20, .bss 18036, ._user_heap_stack 1028
 PASS
 ```
@@ -55,6 +55,7 @@ PASS
 | nilm | `nilm_tariff.h` | Tiền điện 5 bậc có VAT, chia tiền theo thiết bị, tỉ lệ phần nghìn | svc_energy (OLED, CLI) và test; bản Python: python/energy_ref.py (Tariff, cost_vnd, share_vnd, permille, tier) | biểu giá do bên gọi giữ (const nilm_tariff_t *); mô-đun không giữ trạng thái, không biến tĩnh |
 | nilm | `nilm_train.h` | Tập học NILM: ≤ 64 mẫu (\|ΔP\|, \|ΔQ\|, \|Δh3\| kiểu u16) của ≤ 8 lớp có tên; ảnh 612 B để lưu flash | nilm_knn, nilm_core; svc_nilm (lệnh CLI, nạp/lưu trang flash 62) | struct do bên gọi giữ (svc_nilm giữ sau mutex) |
 | devices | `dev_font11.h` | Bộ con 14 ký tự " -.0123456789W" của font 11x18 (chỉ dòng công suất P dùng font này) | dev_ssd1306 (vẽ chữ với DEV_FONT_11X18) | bảng hằng trong flash, không trạng thái; gọi được từ mọi task |
+| devices | `dev_font7.h` | Bộ con 44 ký tự " 0-9 A C H K O U _ a-z" của font 7x10 (tên lớp [a-z0-9_], "Khac", "CHUA HOC") | dev_ssd1306 (vẽ chữ với DEV_FONT_7X10) | bảng hằng trong flash, không trạng thái; gọi được từ mọi task |
 | devices | `dev_pzem.h` | Giao thức Modbus-RTU của PZEM-004T v3: tạo gói hỏi 10 thanh ghi, giải gói trả lời 25 B | svc_pzem (T_Pzem, mỗi PZEM_PERIOD_MS) | không có trạng thái |
 | devices | `dev_ssd1306.h` | OLED SSD1306 128×64 qua I2C (địa chỉ 0x3C): bộ đệm khung 1 KB trong RAM, vẽ chữ, gửi cả khung | svc_ui (T_UI, mỗi UI_PERIOD_MS) | bộ đệm khung của riêng T_UI; không gọi từ task khác |
 | services | `svc_calib.h` | Hằng số hiệu chuẩn đang dùng (bản trong RAM), nạp từ flash lúc khởi động | app_main_init (init, trước RTOS); T_Measure (get mỗi khung); T_Comm (get/set); T_Storage (get khi ghi) | s_cal (12 B) đọc/ghi trong vùng găng taskENTER_CRITICAL (sau khi RTOS chạy) |
@@ -726,6 +727,20 @@ Hàm public:
 Hàm public:
 
 - `const uint16_t *dev_font11_glyph(char c);` — Glyph của c (mỗi hàng 1 uint16_t, bit 15 = cột trái), hoặc NULL nếu c ngoài DEV_FONT11_SET
+
+### `App/devices/dev_font7.h` — Bộ con 44 ký tự " 0-9 A C H K O U _ a-z" của font 7x10 (tên lớp [a-z0-9_], "Khac", "CHUA HOC")
+
+- **Lớp:** devices
+- **Vào/Ra:** vào 1 ký tự; ra con trỏ tới DEV_FONT7_ROWS hàng uint16_t của ký tự đó, hoặc NULL nếu ngoài bộ
+- **Gọi từ:** dev_ssd1306 (vẽ chữ với DEV_FONT_7X10)
+- **Dùng chung:** bảng hằng trong flash, không trạng thái; gọi được từ mọi task
+- **Lỗi:** ký tự ngoài bộ (kể cả '\0') trả NULL; bên gọi vẽ ô trống cùng độ rộng
+- **Hằng số:** DEV_FONT7_W, DEV_FONT7_ROWS, DEV_FONT7_SET
+- **Cách thử:** test_font_sub.c (từng glyph khớp từng byte với Font_7x10 gốc của afiskon; chữ 7x10 của OLED vẽ y như bảng gốc; ký tự ngoài bộ vẽ ô trống)
+
+Hàm public:
+
+- `const uint16_t *dev_font7_glyph(char c);` — Glyph của c (mỗi hàng 1 uint16_t, bit 15 = cột trái), hoặc NULL nếu c ngoài DEV_FONT7_SET
 
 ### `App/devices/dev_pzem.h` — Giao thức Modbus-RTU của PZEM-004T v3: tạo gói hỏi 10 thanh ghi, giải gói trả lời 25 B
 
