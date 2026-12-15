@@ -7,8 +7,8 @@ Quy tắc và cách đọc: `docs/04_QuyTac_Firmware.md`.
 
 ```
 size_report: Debug/NILM_FW.elf
-  Flash:  58832 / 61440 B (95.8 %), kết thúc 0x0800E5D0 (vùng lưu trữ từ 0x0800F000)
-  RAM  :  19048 / 19456 B (97.9 %): .data 20, .bss 17996, ._user_heap_stack 1028
+  Flash:  59008 / 61440 B (96.0 %), kết thúc 0x0800E680 (vùng lưu trữ từ 0x0800F000)
+  RAM  :  19064 / 19456 B (98.0 %): .data 20, .bss 18012, ._user_heap_stack 1028
 PASS
 ```
 
@@ -45,6 +45,7 @@ PASS
 | dsp | `dsp_isqrt.h` | Căn bậc hai nguyên của số 64 bit (lấy phần nguyên, không dùng float) | dsp_power (RMS), dsp_frame (biên độ hài) | không có trạng thái |
 | dsp | `dsp_offset.h` | Ước lượng mức một chiều (VMID) của một kênh ADC bằng IIR trên trung bình mỗi khung | dsp_frame (mỗi kênh một dsp_offset_t) | trạng thái nằm trong dsp_offset_t do bên gọi giữ |
 | dsp | `dsp_power.h` | Cộng dồn ΣV², ΣI², ΣV·I, ΣV(trễ 90°)·I trên một khung và bù pha PHASECAL | dsp_frame | trạng thái nằm trong dsp_power_acc_t do bên gọi giữ |
+| dsp | `dsp_vloss.h` | Phát hiện mất điện lưới nhanh (≤ 1 khung 20 ms) để ghi khẩn kWh | svc_meas (process_half, ngay sau dsp_calib_apply) | dsp_vloss_t do svc_meas giữ, chỉ T_Measure đụng tới |
 | nilm | `nilm_core.h` | Ghép Detector với kNN: thiết bị đang chạy, mức nền, nguồn xung, học từ sự kiện bật kế tiếp | svc_nilm (T_NILM) và test; bản Python: Nilm trong python/nilm_ref.py (phần học chỉ có ở bản C) | nilm_core_t, nilm_knn_t, nilm_train_t do bên gọi giữ (svc_nilm giữ sau mutex) |
 | nilm | `nilm_dec.h` | Decimator: 5 MeasFrame VALID liên tiếp → 1 mẫu 10 Hz (Q đã hiệu chỉnh theo tần số) | nilm_core (và test); bản Python: Decimator trong python/nilm_ref.py | trạng thái nằm trong nilm_dec_t do bên gọi giữ |
 | nilm | `nilm_det.h` | Phát hiện sự kiện bật/tắt: so trung vị 1 s trước QUÁ_ĐỘ với trung vị 1 s khi đã ổn định | nilm_core (và test); bản Python: Detector trong python/nilm_ref.py (FSM docs/00 B3.2) | trạng thái nằm trong nilm_det_t do bên gọi giữ |
@@ -549,6 +550,21 @@ Hàm public:
 - `void dsp_power_result(const dsp_power_acc_t *a, dsp_power_res_t *r);` — Tính RMS, P, Q của các mẫu đã cộng
 - `int32_t dsp_power_phase_interp(int32_t v_prev, int32_t v_now, int16_t k_q14);` — PHASECAL kiểu EmonLib: v' = v_prev + k·(v_now − v_prev), k Q14 trong [0; 2): 0 = trễ 1 mẫu, 16384 = giữ nguyên, > 16384 = ngoại suy, làm sớm áp tới gần 1 mẫu (5,6° ở 50 Hz). Pha thêm vào áp: atan2(−(1−k)·sin ω, k + (1−k)·cos ω), ω = 2π·50/3200; biên độ |k + (1−k)·e^(−jω)|.
 
+### `App/dsp/dsp_vloss.h` — Phát hiện mất điện lưới nhanh (≤ 1 khung 20 ms) để ghi khẩn kWh
+
+- **Lớp:** dsp
+- **Vào/Ra:** MeasFrame mỗi 20 ms → true đúng 1 lần khi áp lưới biến mất sau khi đã "canh"
+- **Gọi từ:** svc_meas (process_half, ngay sau dsp_calib_apply)
+- **Dùng chung:** dsp_vloss_t do svc_meas giữ, chỉ T_Measure đụng tới
+- **Lỗi:** không có (hàm thuần)
+- **Hằng số:** KWH_VLOSS_MV, KWH_VARM_MV, KWH_ARM_FRAMES
+- **Cách thử:** test_vloss.c (5 test)
+
+Hàm public:
+
+- `void dsp_vloss_init(dsp_vloss_t *v);` — Xóa trạng thái: chưa canh
+- `bool dsp_vloss_push(dsp_vloss_t *v, const MeasFrame *m);` — true đúng 1 lần cho mỗi lần mất điện sau khi đã canh (v_mV < KWH_VLOSS_MV); báo xong thì bỏ canh
+
 ### `App/nilm/nilm_core.h` — Ghép Detector với kNN: thiết bị đang chạy, mức nền, nguồn xung, học từ sự kiện bật kế tiếp
 
 - **Lớp:** nilm
@@ -1035,6 +1051,9 @@ Tổng ngăn xếp task: 4608 B.
 | `KWH_SLOTS` | `16U` | số ô trang 63 (16 × 64 B = 1 KB); ô cuối chừa cho ghi khẩn |
 | `KWH_LOCK_MS` | `20U` | T_Storage chờ mutex NILM tối đa khi đóng gói bản ghi kWh (ghi khẩn cần nhanh) |
 | `KWH_TICK_MS` | `1000U` | nhịp svc_energy trong T_NILM: RTC, sang ngày/tháng, gắn tập học |
+| `KWH_VLOSS_MV` | `110000` | áp lưới dưới mức này (khi đã canh) = mất điện → ghi khẩn |
+| `KWH_VARM_MV` | `176000` | canh khi áp ≥ mức này (80 % của 220 V) … |
+| `KWH_ARM_FRAMES` | `50U` | … liên tục chừng này khung có VALID (1 s); USB (0 V) không bao giờ canh |
 | `TARIFF_LIMIT_KWH_1` | `100U` | bậc 1: 0..100 kWh; bậc 2 tới 200; bậc 3 tới 400; bậc 4 tới 700; bậc 5 trên 700 |
 | `TARIFF_LIMIT_KWH_2` | `200U` |  |
 | `TARIFF_LIMIT_KWH_3` | `400U` |  |

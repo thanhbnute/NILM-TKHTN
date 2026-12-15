@@ -32,6 +32,8 @@ typedef struct {
     uint32_t cyc_last;      /* chu kỳ CPU xử lý khung gần nhất */
     uint32_t cyc_max;       /* lớn nhất từ lúc khởi động */
     uint32_t replays;       /* số khung REPLAY_IN đã xử lý */
+    uint32_t vloss_trips;   /* số lần phát hiện mất điện lưới */
+    uint32_t vloss_qfull;   /* số lần yêu cầu ghi khẩn bị từ chối (hàng đợi T_Storage đầy) */
     uint8_t start_err;      /* app_err_t khi hiệu chỉnh/khởi động ADC */
 } svc_meas_stats_t;
 

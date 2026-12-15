@@ -187,6 +187,8 @@ static app_err_t cmd_stat(uint8_t argc, char **argv, fmt_t *out, svc_cli_action_
     kv_u32(out, "adc_st", ms.start_err);
     kv_u32(out, "drop", ms.stream_drops);
     kv_u32(out, "nl_drop", ms.nilm_drops);
+    kv_u32(out, "vl_trip", ms.vloss_trips);
+    kv_u32(out, "vl_qful", ms.vloss_qfull);
     svc_nilm_status_t ns;
     kv_u32(out, "nl_lock", svc_nilm_status(&ns) == APP_OK ? ns.lock_timeouts : UINT32_MAX);
     kv_u32(out, "uart_err", bsp_uart_pc_errors());

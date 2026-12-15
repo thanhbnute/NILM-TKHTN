@@ -96,6 +96,9 @@
 #define KWH_SLOTS               16U     /* số ô trang 63 (16 × 64 B = 1 KB); ô cuối chừa cho ghi khẩn */
 #define KWH_LOCK_MS             20U     /* T_Storage chờ mutex NILM tối đa khi đóng gói bản ghi kWh (ghi khẩn cần nhanh) */
 #define KWH_TICK_MS             1000U   /* nhịp svc_energy trong T_NILM: RTC, sang ngày/tháng, gắn tập học */
+#define KWH_VLOSS_MV            110000  /* áp lưới dưới mức này (khi đã canh) = mất điện → ghi khẩn */
+#define KWH_VARM_MV             176000  /* canh khi áp ≥ mức này (80 % của 220 V) … */
+#define KWH_ARM_FRAMES          50U     /* … liên tục chừng này khung có VALID (1 s); USB (0 V) không bao giờ canh */
 /* biểu giá sinh hoạt từ 1/11/2026 (SGGP: QĐ 2892/QĐ-BCT), đơn giá chưa VAT; VAT 8 % tới 31/12/2026, sau đó có thể về 10 %;
  * đặt mọi giá = 0 thì không hiện tiền */
 #define TARIFF_LIMIT_KWH_1      100U    /* bậc 1: 0..100 kWh; bậc 2 tới 200; bậc 3 tới 400; bậc 4 tới 700; bậc 5 trên 700 */

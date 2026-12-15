@@ -10,10 +10,12 @@
 #include "bsp_adc.h"
 #include "bsp_sys.h"
 #include "dsp_calib.h"
+#include "dsp_vloss.h"
 #include "proto.h"
 #include "svc_calib.h"
 #include "svc_capture.h"
 #include "svc_comm.h"
+#include "svc_storage.h"
 
 #define FLAG_HALF0 0x01U
 #define FLAG_HALF1 0x02U
@@ -25,6 +27,7 @@ static osThreadId_t s_tid;
 static volatile uint8_t s_last_half;   /* nửa vừa xong gần nhất (ngắt ghi, task đọc) */
 static bool s_stream;
 static dsp_frame_state_t s_dsp;
+static dsp_vloss_t s_vloss;
 static MeasFrame s_latest;
 static dsp_frame_out_t s_latest_raw;
 static svc_meas_stats_t s_stats;
@@ -55,6 +58,12 @@ static void process_half(uint8_t half, uint16_t seq)
     dsp_frame_process(&s_dsp, pairs, (uint16_t)MEAS_N_PER_FRAME, cal.phase_k_q14, &o);
     MeasFrame m;
     dsp_calib_apply(&o, &cal, bsp_sys_ms(), seq, &m);
+    if (dsp_vloss_push(&s_vloss, &m)) {
+        s_stats.vloss_trips++;
+        if (svc_storage_request_urgent_kwh() != APP_OK) {   /* không chờ */
+            s_stats.vloss_qfull++;
+        }
+    }
     svc_capture_feed(pairs, (uint16_t)MEAS_N_PER_FRAME);
     taskENTER_CRITICAL();
     s_latest = m;
@@ -83,6 +92,7 @@ void svc_meas_task(void *arg)
     (void)arg;
     s_tid = osThreadGetId();
     dsp_frame_init(&s_dsp);
+    dsp_vloss_init(&s_vloss);
     app_err_t e = bsp_adc_calibrate();
     if (e == APP_OK) {
         e = bsp_adc_start(meas_isr);
