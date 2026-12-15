@@ -119,7 +119,8 @@ Giao diện gồm OLED và 2 nút.
   | T_Storage | thấp | 10 phút, hoặc khi mất điện |
 
 - Lưu dữ liệu:
-  - Dùng flash nội, 4 trang cuối × 1 KB, ghi xoay vòng.
+  - Dùng flash nội, 4 trang cuối × 1 KB: trang 60/61 hiệu chuẩn bản A/B (ghi luân phiên), trang 62 tập học (1 bản),
+    trang 63 nhật ký kWh ghi tuần tự từng ô.
   - kWh theo thiết bị ở trang 63 (0x0800FC00): 16 ô × 64 B (8 B đầu + 54 B dữ liệu + 2 B CRC), ô cuối dành cho ghi khẩn.
     Ghi 10 phút một lần, tuổi thọ khoảng 2,85 năm. Giá điện là các hằng số `TARIFF_*` trong `App/config/app_config.h`
     (5 bậc, VAT 8 %).

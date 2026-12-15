@@ -295,7 +295,7 @@ Tiêu chí và trọng số (tổng 100):
 | Đo áp | Biến áp, ZMPT101B (module), phân áp trực tiếp | Biến áp T1 9 VAC chạy không tải | Có cách ly, xuyên lỗ, không phải module, giá 58 nghìn |
 | Nguồn | Biến áp + 7805; HLK-PM01 (module); nguồn tụ | Biến áp T2 + cầu diode + L7805 | Nguồn tụ không cách ly nên bị loại. HLK là module. Biến áp + 7805 sửa được và minh họa được B7 |
 | Hiển thị | OLED SSD1306 I2C; LCD1602; LED 7 đoạn | OLED 0,96" | Chỉ 2 dây, vẽ được đồ họa, 3,3 V, 57 nghìn |
-| Lưu trữ | Flash nội; EEPROM AT24C; thẻ SD | Flash nội, 4 trang ghi xoay vòng | Không tốn tiền. Ghi 10 phút/lần thì tuổi thọ khoảng 2,85 năm (tính ở B5.3, nhật ký chỉ còn trang 63) |
+| Lưu trữ | Flash nội; EEPROM AT24C; thẻ SD | Flash nội, 4 trang cuối: 60/61 hiệu chuẩn A/B, 62 tập học, 63 nhật ký kWh ghi tuần tự | Không tốn tiền. Ghi 10 phút/lần thì tuổi thọ khoảng 2,85 năm (tính ở B5.3, nhật ký chỉ còn trang 63) |
 | Đồng hồ | RTC nội + VBAT; DS3231 | RTC nội + CR2032 | Blue Pill đã có thạch anh 32,768 kHz |
 | Phần mềm | FreeRTOS; vòng lặp chính + ngắt | FreeRTOS (CMSIS-RTOS v2) | Các task có chu kỳ khác nhau. Áp dụng đúng L10 |
 | Thuật toán | kNN; cây quyết định; mạng nơ-ron | kNN + ngưỡng loại bỏ | Học thêm thiết bị ngay trên máy. Không cần FPU |
@@ -604,10 +604,15 @@ lại từ PC bằng `python/nilm_eval.py upload`. Ghi tập học chỉ khi có
   ô ngay sau ô không trắng cuối cùng; ô hỏng vẫn tính là đã dùng, không ghi đè. Không có ô hợp lệ: bắt đầu từ 0, kỳ
   chưa biết (`kwh` báo `load=EMPTY` hoặc `load=CRC`).
 - Ghi thường (T_Storage): đóng gói dưới mutex NILM (≤ 20 ms), ghi vào ô kế tiếp rồi đọc lại so sánh. Ô kế tiếp ≥ 15 thì
-  xóa trang rồi ghi ô 0, nên ô cuối luôn trắng cho ghi khẩn. Ghi khi:
-  - định kỳ 10 phút, bỏ qua nếu payload giống bản cuối (so CRC16), nên máy không tải không làm mòn flash;
-  - sang ngày/tháng, gắn lại hoặc gắn thêm tập học, lệnh `kwh save`, `kwh reset`;
-  - lúc T_Storage bắt đầu chạy mà trang đã hết ô trắng (ví dụ sau một lần ghi khẩn vào ô 15).
+  xóa trang rồi ghi ô 0, nên ô cuối luôn trắng cho ghi khẩn. Chỉ xóa trang khi điện lưới ổn định (áp ≥ 176 V liên tục
+  1 s, chưa mất lại); chưa ổn định thì hoãn, không tính lỗi. Ghi khi:
+  - định kỳ 10 phút, bỏ qua nếu payload giống bản cuối (so CRC16), nên máy không tải không làm mòn flash; bị hoãn hoặc
+    hỏng thì đợi kỳ sau;
+  - sang ngày/tháng, gắn lại hoặc gắn thêm tập học, lệnh `kwh save`, `kwh reset` (ghi bắt buộc): bị hoãn hoặc hỏng thì
+    thử lại mỗi vòng T_Storage (≤ 500 ms) tới khi xong;
+  - ghi bù khi ô cuối đã dùng (ví dụ sau một lần ghi khẩn vào ô 15, kể cả khi sụt áp mà MCU không reset): khi điện lưới
+    ổn định, thử lại mỗi vòng. Không ghi bù ngay lúc khởi động, vì lúc vừa có điện lại nguồn dễ mất tiếp (phích dội,
+    recloser), xóa trang khi đó dễ mất số liệu cả tháng (sửa 15/12/2026 sau rà cuối).
 - Ghi khẩn khi mất điện:
   - Phát hiện Vrms kênh áp < 50 % trong 1 chu kỳ.
   - Ghi bản ghi 64 B (32 half-word × ~52 µs ≈ 1,7 ms) vào ô trắng kế tiếp, không bao giờ xóa trang. Hết ô trắng thì bỏ
@@ -806,7 +811,7 @@ Tổn hao biến áp là [Ước đoán]: lõi khoảng 0,30–0,35 W; dây đ�
 | FR2, NFR4 | 50 lần bật/tắt có ghi tay, và 1 giờ không thao tác để đếm báo sai | Nhật ký UART | 13–16/12 |
 | FR3, NFR3 | Tập học 5 lần × 5 thiết bị; tập thử ≥ 20 sự kiện khác | Python và mạch thật | Mốc 2 (15/12) |
 | FR5 | Chạy 2 giờ, so tổng kWh với bộ đếm năng lượng của PZEM. Cách làm: `pzem on`, tải cố định ≥ 2 giờ, so ΔE mạch (`kwh`) với ΔE PZEM (`pzem`, trường `ewh=`). Đạt nếu sai lệch ≤ 5 % ΔE PZEM (đề xuất, cùng mức Mốc 1) | PZEM | 16–17/12 |
-| FR7, NFR12 | Rút điện giữa chừng, cắm lại, so số kWh. Cách làm: đặt giờ bằng `nilm_uart.py time`; chạy tải ≥ 500 W ít nhất 5 phút sau lần ghi gần nhất; ngay trước khi rút phích ghi `wh=` và `seq=` của `kwh`; rút phích 10 s, cắm lại, đọc `kwh`. Đạt nếu `seq` tăng đúng 1 (bản ghi khẩn) và `wh` không giảm quá vài Wh. `time` vẫn đúng sau khi tắt nguồn 1 phút (cần pin CR2032 và thạch anh LSE) | | 16/12 |
+| FR7, NFR12 | Rút điện giữa chừng, cắm lại, so số kWh. Cách làm: đặt giờ bằng `nilm_uart.py time`; chạy tải ≥ 500 W ít nhất 5 phút sau lần ghi gần nhất; ngay trước khi rút phích ghi `wh=` và `seq=` của `kwh`; rút phích 10 s, cắm lại, đọc `kwh`. Đạt nếu `seq` tăng ≥ 1 và `wh` không nhỏ hơn giá trị đọc trước khi rút trừ vài Wh (`seq` có thể tăng 2: ghi khẩn vào ô 15 rồi ghi bù, hoặc có lần ghi 10 phút chen giữa). `time` vẫn đúng sau khi tắt nguồn 1 phút (cần pin CR2032 và thạch anh LSE) | | 16/12 |
 | NFR7 | Đo cách ly, kiểm khoảng cách trên mạch in, thử cầu chì | Đồng hồ vạn năng | Trước lần cấp điện đầu tiên |
 | B7 | Đo Vin, 5 V, gợn (bằng ADC). Sau 1 giờ ở tải lớn nhất, hộp đóng: đo nhiệt độ vỏ L7805, C1, T2 và không khí trong hộp, so với B7.4 | Đồng hồ, nhiệt kế | 10/12 |
 
