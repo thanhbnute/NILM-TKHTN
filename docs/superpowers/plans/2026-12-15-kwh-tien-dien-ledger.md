@@ -247,4 +247,10 @@ nhánh `nilm-kwh` tách từ `nilm-c` 2eb67b2. Task 11 (thử trên mạch) khô
   - Ghi khẩn không chạy 1/4 lần. Có thể do chờ khóa NILM, hàng đợi đầy, hoặc không thấy mất áp. Cần thử thêm và có cách giữ lại bộ đếm lỗi qua lần khởi động.
   - `i2c_err=2 oled_err=1` sau phần lớn các lần cấp điện, có lẽ OLED lên nguồn chậm hơn chip.
   - NILM: `sac_laptop` đếm bật khoảng 1 lần mỗi 15–20 s (tới 70 lần) mà 0 Wh khi chạy tải khoảng 40 W. Phát hiện sự kiện báo nhầm. Không ảnh hưởng tổng kWh.
-- Còn lại: FR5 (cần PZEM), so OLED với bản vẽ, sang tháng (tùy chọn).
+- **FR5, so kWh với PZEM (tải quạt + sạc laptop, khoảng 40–46 W):**
+  - Mốc 15/12 22:37:46: mạch `wh=36`, PZEM `ewh=231`.
+  - Đọc 16/12 02:07:52 (sau 3,50 h): mạch `wh=183`, PZEM `ewh=379`.
+  - Δ mạch 147 Wh, Δ PZEM 148 Wh, lệch −0,7 % (độ phân giải 1 Wh mỗi bên, khoảng ±1,4 %). Đạt (≤ 5 %).
+  - `stat` lúc đọc: `up=5809` s, tức mạch đã khởi động lại lúc khoảng 00:31; chưa rõ nguyên nhân (bộ đếm lỗi mất khi khởi động lại). `vlf=0 st_err=0 i2c_err=0`, `pz_ok` tăng, không lỗi.
+  - PZEM tắt sau lần khởi động lại (mặc định); bật `pzem on` để đọc rồi `pzem off` trả lại như cũ.
+- Còn lại: so OLED với bản vẽ, sang tháng (tùy chọn).
