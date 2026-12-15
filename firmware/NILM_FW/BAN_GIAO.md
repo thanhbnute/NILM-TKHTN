@@ -29,6 +29,7 @@ PASS
 | common | `nv_log.h` | Chọn ô trong trang flash nhật ký gồm n ô ghi tuần tự (chỉ tính toán, không đụng flash) | svc_storage (trang 63: kWh, tiền) | không có trạng thái; chỉ T_Storage dùng |
 | common | `nv_record.h` | Bản ghi flash có kiểm tra: magic 0x4E56 u16 \| type u8 \| len u8 \| seq u32 \| payload (đệm chẵn) \| crc16 | svc_storage (hiệu chuẩn bản A/B ở trang 60/61, tập học NILM ở trang 62, nhật ký kWh NV_TYPE_KWH ở trang 63) | không có trạng thái tĩnh |
 | common | `proto.h` | Khung nhị phân UART: A5 5A \| type \| len u16 LE \| seq u16 LE \| payload \| CRC16-MODBUS LE | svc_comm (T_Comm) gửi MEAS/CAPTURE/REPLAY_OUT, nhận REPLAY_IN | không có trạng thái tĩnh; mỗi bộ đọc là một proto_rx_t do bên gọi giữ |
+| common | `ui_btn.h` | Nhận dạng thao tác 2 nút Học/Chọn: bấm nhanh, giữ 5 s, giữ 2 nút | svc_ui (T_UI), gọi mỗi UI_BTN_POLL_MS khi có nút đè, mỗi UI_PERIOD_MS khi không | hàm thuần, không RTOS/HAL/biến static; bên gọi giữ ui_btn_t và chỉ một task dùng nó |
 | bsp | `bsp_adc.h` | ADC1 (áp, PA0) + ADC2 (dòng, PA1) dual regular simultaneous, TIM3 TRGO 3.200 Hz, DMA vòng 2 × 64 cặp | svc_meas (start, half, callback); svc_cli lệnh "reg" (bsp_adc_read_regs, OWNER_ANY) | callback chạy trong ngắt DMA1_Channel1 (mức 5); nửa đệm được đọc trong lúc DMA ghi nửa kia |
 | bsp | `bsp_fault.h` | Nguyên nhân reset (RCC->CSR) và bản ghi lỗi nặng trong thanh ghi backup BKP DR1–DR10 | app_main (bsp_fault_init lúc khởi động, các móc lỗi của CubeMX/FreeRTOS), app_supervisor (task treo), HardFault_Handler, APP_ASSERT (qua app_assert_set_handler) | ghi BKP chỉ ngay trước reset; đọc 1 lần lúc khởi động |
 | bsp | `bsp_flash.h` | Xóa/ghi/đọc flash nội, CHỈ trong vùng lưu trữ 0x0800F000–0x0800FFFF (4 trang cuối, 1 KB/trang) | svc_storage (chủ duy nhất, quy tắc D2) | một task; trong lúc xóa trang (~20 ms) CPU đứng chờ flash → ngắt bị trễ, có thể mất 1 khung đo |
@@ -267,6 +268,22 @@ Hàm public:
 - `proto_rx_result_t proto_rx_push(proto_rx_t *rx, uint8_t b);` — Nhận 1 byte; xem proto_rx_result_t. Sau PROTO_RX_FRAME, dữ liệu khung giữ nguyên tới byte kế tiếp.
 - `uint8_t *proto_put_le(uint8_t *p, uint64_t v, uint8_t n);` — Ghi n byte thấp của v vào p theo little-endian (n ≤ 8); trả con trỏ ngay sau byte cuối
 - `bool proto_rx_active(const proto_rx_t *rx);` — true nếu đang giữa một khung (dùng để quyết định có cần proto_rx_reset khi quá hạn)
+
+### `App/common/ui_btn.h` — Nhận dạng thao tác 2 nút Học/Chọn: bấm nhanh, giữ 5 s, giữ 2 nút
+
+- **Lớp:** common
+- **Vào/Ra:** trạng thái 2 nút + mốc ms → hành động (ui_btn_act_t); đếm ngược đang hiện (ui_hold_t, số giây còn lại)
+- **Gọi từ:** svc_ui (T_UI), gọi mỗi UI_BTN_POLL_MS khi có nút đè, mỗi UI_PERIOD_MS khi không
+- **Dùng chung:** hàm thuần, không RTOS/HAL/biến static; bên gọi giữ ui_btn_t và chỉ một task dùng nó
+- **Lỗi:** không có (không trả lỗi)
+- **Hằng số:** UI_BTN_DEBOUNCE_MS, UI_BTN_HOLD_START_MS, UI_BTN_HOLD_MS, UI_BTN_POLL_MS
+- **Cách thử:** test_ui_btn.c (9 test: bấm nhanh, giữ 5 s, 2 nút, khởi động kẹt nút, chống dội)
+
+Hàm public:
+
+- `void ui_btn_init(ui_btn_t *b);` — Trạng thái "chờ nhả hết": mọi nút bị bỏ qua cho tới khi thấy cả 2 nút cùng nhả (khởi động lúc nút kẹt thì không bao giờ xóa)
+- `ui_btn_act_t ui_btn_step(ui_btn_t *b, bool learn_down, bool select_down, uint32_t now_ms);` — Gọi theo nhịp; down = nút đang đè. Trả hành động xảy ra ở lần gọi này (thường NONE). Mốc now_ms 32 bit được phép tràn (trừ không dấu)
+- `ui_hold_t ui_btn_hold(const ui_btn_t *b, uint32_t now_ms, uint8_t *left_s);` — Đếm ngược đang hiện ở mốc now_ms. left_s PHẢI khác NULL; chỉ được ghi khi kết quả khác UI_HOLD_NONE. left_s = (UI_BTN_HOLD_MS − đã giữ + 999) / 1000, tức 1…4 khi Chọn một mình, 1…5 khi 2 nút
 
 ### `App/bsp/bsp_adc.h` — ADC1 (áp, PA0) + ADC2 (dòng, PA1) dual regular simultaneous, TIM3 TRGO 3.200 Hz, DMA vòng 2 × 64 cặp
 
@@ -1032,6 +1049,9 @@ Tổng ngăn xếp task: 4608 B.
 | `CAPTURE_FRAMES` | `8U` | lệnh "cap": số khung 20 ms mẫu thô chụp liền nhau (2 KB RAM) |
 | `UI_OLED_RETRY_MS` | `5000U` | OLED lỗi: thử gỡ kẹt và khởi tạo lại sau khoảng này |
 | `UI_BTN_DEBOUNCE_MS` | `150U` | hai lần bấm cách nhau ít hơn thì bỏ lần sau |
+| `UI_BTN_HOLD_START_MS` | `1000U` | giữ từ mốc này thì không còn là bấm nhanh, bắt đầu đếm ngược |
+| `UI_BTN_HOLD_MS` | `5000U` | giữ đủ khoảng này thì xóa (kWh hoặc tập học) |
+| `UI_BTN_POLL_MS` | `50U` | nhịp T_UI khi đang có nút đè |
 | `UI_OLED_FLIP_X` | `0U` | 1: lật cột (lệnh 0xA1), 0: không (0xA0). Chữ soi gương trái–phải: đổi giá trị này |
 | `UI_OLED_FLIP_Y` | `0U         /* 1: quét hàng ngược (0xC8), 0: xuôi (0xC0). Chữ lộn trên–dưới: đổi giá trị này;` |  |
 | `PZEM_REPLY_TIMEOUT_MS` | `200U` | chờ PZEM trả lời (25 B ở 9600 baud ≈ 26 ms) |
