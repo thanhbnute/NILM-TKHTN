@@ -242,9 +242,12 @@ Các kênh:
 - Vòng sự kiện NILM (4 × `proto_nilm_ev_t`, trong svc_nilm) → T_Comm qua `svc_nilm_pop_event()`.
 - Ảnh chụp thiết bị đang chạy → T_UI qua `svc_nilm_view()`.
 - Hằng số hiệu chuẩn: chép trong vùng tới hạn qua `svc_calib_get()`.
-- Hàng đợi yêu cầu lưu → T_Storage. Ngoài hiệu chuẩn và tập học còn có `REQ_KWH` (ghi 10 phút một lần, bỏ qua khi
-  CRC payload không đổi) và `REQ_KWH_URGENT` (ghi khẩn khi `dsp_vloss` báo mất sóng áp, do `svc_meas` gửi, ghi vào ô
-  cuối đã xóa sẵn của trang 63).
+- Hàng đợi yêu cầu lưu → T_Storage. Ngoài hiệu chuẩn và tập học còn có:
+  - `REQ_KWH`: ghi bắt buộc, luôn ghi (sang kỳ, gắn lại tập học, lệnh `kwh save`, `kwh reset`).
+  - `REQ_KWH_URGENT`: ghi khẩn khi `dsp_vloss` báo mất sóng áp, do `svc_meas` gửi. Ghi vào ô trắng của trang 63, không
+    xóa; bỏ qua nếu payload không đổi.
+  - Ghi 10 phút một lần không phải yêu cầu trong hàng đợi: đó là hẹn giờ `STORAGE_PERIOD_MS` trong T_Storage, và bỏ
+    qua khi CRC payload không đổi.
 - Cờ nút bấm → T_UI.
 - Báo sống (`alive_beat`) → T_Super.
 - Lưu kWh theo thiết bị (T_Storage 10 phút, ghi khẩn khi mất điện): đã làm 15/12/2026 (v1.1).
