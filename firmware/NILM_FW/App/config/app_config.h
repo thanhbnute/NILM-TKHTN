@@ -57,6 +57,7 @@
 #define UI_BTN_HOLD_MS    5000U      /* giữ đủ khoảng này thì xóa (kWh hoặc tập học) */
 #define UI_BTN_POLL_MS    50U        /* nhịp T_UI khi đang có nút đè */
 #define UI_MSG_MS         2000U      /* thông báo ngắn trên OLED (DA XOA kWh, LOI …) hiện trong khoảng này */
+#define UI_PICK_TIMEOUT_MS 30000U    /* màn CHỌN TÊN: không có thao tác nút trong khoảng này thì về màn thường */
 #define UI_OLED_FLIP_X    0U         /* 1: lật cột (lệnh 0xA1), 0: không (0xA0). Chữ soi gương trái–phải: đổi giá trị này */
 #define UI_OLED_FLIP_Y    0U         /* 1: quét hàng ngược (0xC8), 0: xuôi (0xC0). Chữ lộn trên–dưới: đổi giá trị này;
                                        lộn đầu 180°: đổi cả hai. Module của nhóm (12/12/2026): cả hai = 0 */

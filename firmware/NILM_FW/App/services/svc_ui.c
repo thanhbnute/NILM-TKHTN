@@ -1,10 +1,13 @@
 /* svc_ui.c — T_UI: các trang OLED 128×64 theo docs/oled 01–03 (bản vẽ 15/12/2026): TONG (giờ, P, V/I/PF, kWh hôm nay,
  * kWh và tiền tháng), THIET BI (từng lớp đã học rồi "Khac"), CHAN DOAN, HE THONG. Chưa có giờ thì đầu trang ghi thời
  * gian chạy; chưa có giá thì thay tiền bằng "gia?". Nút (ui_btn): bấm nhanh Chọn đổi trang; giữ Chọn 5 s xóa kWh tháng;
- * giữ 2 nút 5 s xóa tập học. Lúc giữ, thanh đảo màu ở y 55 đếm ngược; xong thì báo "DA XOA …" hoặc "LOI …" 2 s. */
+ * giữ 2 nút 5 s xóa tập học. Lúc giữ, thanh đảo màu ở y 55 đếm ngược; xong thì báo "DA XOA …" hoặc "LOI …" 2 s.
+ * Bấm nhanh Học: màn CHỌN TÊN (Chọn = tên kế, Học = chốt) rồi LẤY MẪU (Học = thêm mẫu, Chọn = xong, có mẫu mới thì
+ * lưu), theo spec 2026-12-15-hoc-bang-nut §4.2. */
 #include "svc_ui.h"
 
 #include <stdbool.h>
+#include <string.h>
 
 #include "cmsis_os2.h"
 
@@ -41,6 +44,17 @@
 #define LINE_MAX_CH 21U           /* một dòng font 6x8 tối đa 21 ký tự */
 #define MEAS_STALE_MS 200U        /* khung đo cũ hơn 10 chu kỳ → coi như ADC không chạy */
 
+#define UI_NORMAL   0U            /* màn thường: các trang */
+#define UI_PICK     1U            /* màn CHỌN TÊN */
+#define UI_SAMPLE   2U            /* màn LẤY MẪU */
+#define CNT_NONE    0xFFU         /* cls_find: chưa có lớp tên đó */
+
+/* Tên học bằng nút (spec §4.2, đúng thứ tự); con trỏ ở NAMES_N là mục cuối "tb<n>", n = số lớp + 1 */
+static const char *const s_names[] = {
+    "quat", "sac_laptop", "am_dun", "ban_ui", "den", "tu_lanh", "noi_com", "may_say_toc", "tivi", "may_bom",
+};
+#define NAMES_N ((uint8_t)(sizeof s_names / sizeof s_names[0]))
+
 static osThreadId_t s_tid;
 static svc_ui_stats_t s_stats;
 static uint32_t s_retry_at;
@@ -52,6 +66,13 @@ static struct {
 } s_msg;
 static uint8_t s_dev;     /* chỉ số trang thiết bị đang xem (≥ s_n: trang Khac) */
 static uint8_t s_n;       /* số lớp đã học thấy lần cuối (giữ số cũ khi khóa quá hạn) */
+static struct {
+    uint8_t mode;               /* UI_NORMAL / UI_PICK / UI_SAMPLE */
+    uint8_t pick;               /* CHỌN TÊN: con trỏ 0…NAMES_N */
+    uint32_t t;                 /* mốc ms của thao tác nút cuối (CHỌN TÊN tự thoát sau UI_PICK_TIMEOUT_MS) */
+    uint32_t learned;           /* svc_nilm_status().learned lúc chốt tên (Ruling R3) */
+    char name[NILM_NAME_LEN];   /* tên ở con trỏ CHỌN TÊN / tên đang học */
+} s_learn;
 
 /* Gọi từ ngắt EXTI (qua bsp_io): đánh thức T_UI */
 static void ui_btn_cb(uint8_t btn)
@@ -575,6 +596,77 @@ APP_NOINLINE static void draw_sys(void)
     text_col(0, 55, b);
 }
 
+/* ---------------------------------------------------------------- học bằng nút */
+
+/* Dò các lớp đã học (svc_nilm_class, mỗi lớp một lần khóa): trả số lớp đọc được (khóa quá hạn thì dừng sớm);
+ * *cnt = số mẫu của lớp tên nm, CNT_NONE nếu chưa có lớp đó */
+static uint8_t cls_find(const char *nm, uint8_t *cnt)
+{
+    char c[NILM_NAME_LEN];
+    uint8_t k = 0;
+    uint8_t i = 0;
+    *cnt = CNT_NONE;
+    while (i < NILM_CLASS_MAX && svc_nilm_class(i, c, &k) == APP_OK) {
+        if (strcmp(c, nm) == 0) {
+            *cnt = k;
+        }
+        i++;
+    }
+    return i;
+}
+
+/* Vẽ ở dòng y (font 6x8, cột 0) "<pre><v căn phải trong w ký tự><post>" (w = 0: không đệm) */
+static void line_num(uint8_t y, const char *pre, uint32_t v, uint8_t w, const char *post)
+{
+    char b[LINE_MAX_CH + 1U];
+    fmt_t f;
+    fmt_init(&f, b, (uint16_t)sizeof b);
+    fmt_str(&f, pre);
+    fmt_fix_w(&f, (int32_t)v, 0, w);   /* v ≤ 60 (giây) hoặc ≤ 64 (mẫu) */
+    fmt_str(&f, post);
+    text_col(0, y, b);
+}
+
+/* Dòng 2 của LẤY MẪU (Ruling R9): đang chờ → "Bat thiet bi..." và số giây còn lại căn phải tới cột 21; hết lượt
+ * (học được hoặc hết giờ) → "Tat roi bat lai"; khóa quá hạn → trống. Tách hàm vì svc_nilm_view_t khá lớn (C2) */
+APP_NOINLINE static void sample_line(void)
+{
+    svc_nilm_view_t v;
+    if (svc_nilm_view(&v) != APP_OK) {
+        return;
+    }
+    if (v.learn[0] != '\0') {
+        line_num(16, "Bat thiet bi...", v.learn_left_ms / 1000U, 5, "s");   /* 15 + 5 + 1 = 21 ký tự */
+    } else {
+        text_col(0, 16, "Tat roi bat lai");
+    }
+}
+
+/* Màn CHỌN TÊN hoặc LẤY MẪU, vẽ thay cho trang (thanh đếm ngược và thông báo vẫn đè dòng cuối):
+ * CHỌN TÊN: "HOC THIET BI" / "> <tên>" / "  (da hoc N mau)" khi tên đã có lớp / "Chon=doi  Hoc=chon";
+ * LẤY MẪU : "HOC: <tên>" / sample_line / "Mau: <số mẫu của lớp>/10" / "Hoc=them  Chon=xong" */
+APP_NOINLINE static void draw_learn(void)
+{
+    _Static_assert(NILM_LEARN_PER_CLS == 10U, "chuỗi \"/10\" của dòng Mau phải theo NILM_LEARN_PER_CLS");
+    uint8_t cnt;
+    (void)cls_find(s_learn.name, &cnt);   /* chỉ cần số mẫu, không cần số lớp */
+    if (s_learn.mode == UI_PICK) {
+        header_bar("HOC THIET BI");
+        text_col(0, 16, ">");
+        text_col(2, 16, s_learn.name);
+        if (cnt != CNT_NONE) {
+            line_num(28, "  (da hoc ", cnt, 0, " mau)");
+        }
+        text_col(0, 55, "Chon=doi  Hoc=chon");
+    } else {
+        header_bar("HOC:");
+        (void)dev_ssd1306_text(1U + 5U * 6U, 0, s_learn.name, (uint8_t)DEV_FONT_6X8, true); /* vị trí cuối chữ không cần */
+        sample_line();
+        line_num(28, "Mau: ", (cnt == CNT_NONE) ? 0U : cnt, 0, "/10");
+        text_col(0, 55, "Hoc=them  Chon=xong");
+    }
+}
+
 /* ---------------------------------------------------------------- vòng lặp */
 
 /* OLED đang lỗi và đã tới hạn: gỡ kẹt bus rồi khởi tạo lại */
@@ -607,18 +699,96 @@ static void ui_result(app_err_t e, const char *what)
     s_msg.pre = (e == APP_OK) ? "DA " : "LOI ";
 }
 
+/* svc_nilm_status().learned: số sự kiện BẬT đã học, chỉ tăng; khóa quá hạn → UINT32_MAX.
+ * Tách hàm vì svc_nilm_status_t khá lớn (C2) */
+APP_NOINLINE static uint32_t nilm_learned(void)
+{
+    svc_nilm_status_t st;
+    return (svc_nilm_status(&st) == APP_OK) ? st.learned : UINT32_MAX;
+}
+
+/* Đặt con trỏ CHỌN TÊN ở mục i, chép tên vào s_learn.name: s_names[i], hoặc "tb<số lớp + 1>" khi i = NAMES_N */
+static void pick_set(uint8_t i)
+{
+    fmt_t f;
+    uint8_t cnt;
+    s_learn.pick = i;
+    fmt_init(&f, s_learn.name, (uint16_t)sizeof s_learn.name);
+    if (i < NAMES_N) {
+        fmt_str(&f, s_names[i]);
+    } else {
+        fmt_str(&f, "tb");
+        fmt_u32(&f, (uint32_t)cls_find("", &cnt) + 1U);   /* không lớp nào tên "": chỉ đếm lớp */
+    }
+}
+
+/* Học ở CHỌN TÊN (chốt tên) hoặc LẤY MẪU (thêm 1 mẫu): svc_nilm_learn(tên). OK → LẤY MẪU. FULL (chỉ khi tên chưa
+ * có lớp mà đã đủ NILM_LEARN_CLS_MAX lớp, kiểm trong khóa) → "DA DU 6 TB", ở lại màn đang hiện. Lỗi khác →
+ * "KHONG HOC DUOC"; CHỌN TÊN thì về màn thường, LẤY MẪU thì ở lại để còn xong và lưu */
+static void learn_go(void)
+{
+    if (s_learn.mode == UI_PICK) {
+        s_learn.learned = nilm_learned();   /* đọc trước khi học: mẫu học xong ngay sau đó vẫn được tính */
+    }
+    const app_err_t e = svc_nilm_learn(s_learn.name);
+    if (e == APP_OK) {
+        s_learn.mode = UI_SAMPLE;
+        return;
+    }
+    const bool full = e == APP_ERR_FULL;
+    ui_msg(full ? "DA DU 6 TB" : "KHONG HOC DUOC");
+    if (!full && s_learn.mode == UI_PICK) {
+        s_learn.mode = UI_NORMAL;
+    }
+}
+
+/* Chọn ở LẤY MẪU (xong): hủy lượt còn chờ (lỗi khóa → "LOI <lỗi>", ở lại để bấm lại); learned tăng từ lúc chốt tên
+ * (Ruling R3; đọc lỗi thì coi như tăng) → xin T_Storage ghi trang 62, báo "DA LUU" hoặc "LOI <lỗi>"; không tăng thì
+ * không lưu. Rồi về màn thường */
+static void learn_done(void)
+{
+    const app_err_t e = svc_nilm_learn(NULL);
+    if (e != APP_OK) {
+        ui_result(e, "LUU");
+        return;
+    }
+    const uint32_t l = nilm_learned();
+    if (l != s_learn.learned || l == UINT32_MAX) {
+        ui_result(svc_storage_request_save_nilm(), "LUU");
+    }
+    s_learn.mode = UI_NORMAL;
+}
+
 /* Một nhịp nút, gọi mỗi lần T_UI thức kể cả khi OLED lỗi (learn/sel: mức chân, true = đang đè). ui_btn nhận thao
- * tác (chống dội, bỏ lúc nhả sau khi giữ, bỏ nút kẹt lúc khởi động). Bấm nhanh Chọn đổi trang; giữ Chọn 5 s xóa kWh
- * tháng (như "kwh reset"); giữ 2 nút 5 s xóa tập học rồi xin T_Storage ghi trang 62 (như "nilm clr" + "nilm save").
- * Trả hành động; bấm nhanh Học chưa dùng (màn học dùng sau) */
+ * tác (chống dội, bỏ lúc nhả sau khi giữ, bỏ nút kẹt lúc khởi động). Màn thường: bấm nhanh Chọn đổi trang, bấm nhanh
+ * Học vào CHỌN TÊN (con trỏ ở "quat"). CHỌN TÊN: Chọn = tên kế (quay vòng NAMES_N + 1 mục), Học = chốt (learn_go);
+ * UI_PICK_TIMEOUT_MS không có thao tác thì về màn thường. LẤY MẪU: Học = thêm mẫu, Chọn = xong (learn_done), không
+ * tự thoát. Ở mọi màn: giữ Chọn 5 s xóa kWh tháng (như "kwh reset"); giữ 2 nút 5 s xóa tập học rồi xin T_Storage
+ * ghi trang 62 (như "nilm clr" + "nilm save"), xóa được thì về màn thường. Trả hành động */
 static ui_btn_act_t handle_buttons(bool learn, bool sel, uint32_t now)
 {
     ui_btn_act_t a = ui_btn_step(&s_btn, learn, sel, now);
+    if (a != UI_BTN_NONE) {
+        s_learn.t = now;
+    } else if (s_learn.mode == UI_PICK && (uint32_t)(now - s_learn.t) >= UI_PICK_TIMEOUT_MS) {
+        s_learn.mode = UI_NORMAL;
+    }
     if (a == UI_BTN_SHORT_LEARN || a == UI_BTN_SHORT_SELECT) {
         s_stats.presses++;
     }
-    if (a == UI_BTN_SHORT_SELECT) {
-        if (s_stats.page == PAGE_DEV && s_dev < s_n) {
+    if (a == UI_BTN_SHORT_LEARN) {
+        if (s_learn.mode == UI_NORMAL) {
+            s_learn.mode = UI_PICK;
+            pick_set(0U);
+        } else {
+            learn_go();
+        }
+    } else if (a == UI_BTN_SHORT_SELECT) {
+        if (s_learn.mode == UI_PICK) {
+            pick_set((uint8_t)((s_learn.pick + 1U) % (NAMES_N + 1U)));
+        } else if (s_learn.mode == UI_SAMPLE) {
+            learn_done();
+        } else if (s_stats.page == PAGE_DEV && s_dev < s_n) {
             s_dev++;   /* thiết bị kế; sau thiết bị cuối là Khac (s_dev = s_n) */
         } else {
             s_stats.page = (uint8_t)((s_stats.page + 1U) % PAGE_COUNT);
@@ -629,6 +799,7 @@ static ui_btn_act_t handle_buttons(bool learn, bool sel, uint32_t now)
     } else if (a == UI_BTN_ERASE_LEARN) {
         app_err_t e = svc_nilm_clear();
         if (e == APP_OK) {
+            s_learn.mode = UI_NORMAL;   /* clear đã hủy cả lượt học đang chờ (reset_run); lỗi thì chưa xóa gì, ở lại */
             e = svc_storage_request_save_nilm();
         }
         ui_result(e, "XOA HOC");   /* "DA XOA HOC" */
@@ -681,14 +852,16 @@ void svc_ui_task(void *arg)
         uint32_t now = bsp_sys_ms();
         const bool learn = bsp_io_btn_down((uint8_t)BSP_BTN_LEARN);
         const bool sel = bsp_io_btn_down((uint8_t)BSP_BTN_SELECT);
-        (void)handle_buttons(learn, sel, now); /* hành động đã làm xong bên trong; bấm nhanh Học chưa dùng */
+        (void)handle_buttons(learn, sel, now); /* hành động đã làm xong bên trong */
         wait = (learn || sel) ? UI_BTN_POLL_MS : UI_PERIOD_MS;
         oled_retry(now);
         if (s_stats.oled_ok == 0U) {
             continue;
         }
         dev_ssd1306_clear();
-        if (s_stats.page == PAGE_TONG) {
+        if (s_learn.mode != UI_NORMAL) {
+            draw_learn();
+        } else if (s_stats.page == PAGE_TONG) {
             draw_tong();
         } else if (s_stats.page == PAGE_DEV) {
             draw_dev();
