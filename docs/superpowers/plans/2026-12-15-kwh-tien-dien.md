@@ -900,7 +900,7 @@ Mỗi dòng gồm thẻ rồi các số nguyên, cách nhau 1 dấu cách. Dòng
 - [ ] **Step 1: Nạp.** Hỏi người dùng trước. Nạp bản Release bằng `py -3.11 -I firmware/NILM_FW/tools/flash.py`
   (đọc chip ID trước).
 - [ ] **Step 2: Giờ.**
-  - Sau khoảng 5 s, `time` → Expected: `rtc=RUN`. Nếu `rtc=FAIL` (không có thạch anh 32,768 kHz) thì ghi sổ; phần
+  - Sau ≥ 30 s (`RTC_LSE_TIMEOUT_MS` 30000, sửa 15/12), `time` → Expected: `rtc=RUN`. Nếu `rtc=FAIL` (không có thạch anh 32,768 kHz) thì ghi sổ; phần
     còn lại vẫn thử được, sang kỳ bằng `kwh reset`.
   - `nilm_uart.py -p COM8 time` → Expected: mã thoát 0.
   - Nhấn reset, rồi rút cả USB lẫn điện lưới 1 phút, cắm lại → Expected: `time` vẫn đúng (cần pin CR2032).
@@ -912,7 +912,9 @@ Mỗi dòng gồm thẻ rồi các số nguyên, cách nhau 1 dấu cách. Dòng
 - [ ] **Step 4: FR5.** `pzem on`, chạy một tải cố định ít nhất 2 giờ.
   - Expected: |Δwh của `kwh` − Δewh của `pzem`| ≤ 5 % Δewh.
 - [ ] **Step 5: FR7.** Làm theo spec mục 6, bước 3.
-  - Expected: `seq` tăng đúng 1 và `wh` không giảm quá vài Wh.
+  - Expected: `seq` tăng ≥ 1 và `wh` không nhỏ hơn giá trị đọc trước khi rút trừ vài Wh (spec mục 6, sửa 15/12).
+  - Làm thêm các bước ở mục "Thêm vào Task 11" của sổ (`…-ledger.md`): ghi `next` trước khi rút, so `vlf`/`st_urg`,
+    đo thời gian chờ khóa khi ghi khẩn.
 - [ ] **Step 6: OLED và ngăn xếp.**
   - Bấm qua hết vòng màn, so với docs/oled 01–03.
   - `stat stk` → Expected: mọi task còn ≥ 25 % ngăn xếp.

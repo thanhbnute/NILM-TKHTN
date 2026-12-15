@@ -144,3 +144,72 @@ nhánh `nilm-kwh` tách từ `nilm-c` 2eb67b2. Task 11 (thử trên mạch) khô
 2. Một subagent sửa I1, I2, M1, M2, M10 trong một đợt (cộng M3–M5 nếu đi kèm I1), rồi rà lại phần sửa.
 3. Báo người dùng toàn bộ Ruling và Minor còn lại.
 4. Task 11 trên mạch chỉ khi người dùng bảo nạp.
+
+## Đợt sửa sau rà cuối (15/12/2026)
+
+- Người dùng chọn:
+  - I1: chỉ ghi bù khi điện lưới ổn định, trong vòng lặp T_Storage, có thử lại.
+  - I2: `RTC_LSE_TIMEOUT_MS` = 30000.
+  - Làm thêm M8 và M9.
+- Một subagent Opus sửa, commit 8dcb4fe (firmware, test) và 8945a86 (tài liệu).
+  - Đã xử lý I1, I2, M1, M2, M3, M4, M5, M8, M9, M10. Để lại M6, M7.
+  - Flash/RAM 60.180 / 19.072 B ở cả Debug và Release.
+  - Test: host 95 ALL PASS, python 85 OK, tools 92 OK. check_rules, C2 và `--analyze` đều 0.
+  - Controller đã chạy lại host test và Debug: kết quả khớp.
+- Thay đổi hành vi đáng chú ý:
+  - Mọi lần xóa trang 63 do ghi thường bị hoãn khi `svc_meas_mains_ok()` là false. Lệnh này trả `armed` của dsp_vloss: ≥ 176 V đủ 50 khung.
+  - Vì vậy khi chạy bằng USB hoặc ST-Link không có 220 V, sau ô 14 các lệnh `kwh save` và `kwh reset` chờ tới khi có điện lưới.
+  - Ghi khẩn không đổi.
+- Rà lại phần sửa bằng Opus (a413693..8945a86): cả 10 mục đều ADDRESSED, không có lỗi mới mức Critical hay Important.
+  - Minor Q1: khi chưa từng canh được (ví dụ hiệu chuẩn làm V đọc thấp), ghi thường và REQ_KWH hoãn mãi, `st_err` vẫn bằng 0, chỉ thấy qua `kwh next=15/16`. Để lại.
+  - Minor Q2: thử lại không giới hạn tốc độ. Nếu flash trang 63 hỏng hẳn thì cứ ≤ 500 ms xóa một lần, `ovr` và `st_err` tăng. Để lại.
+- Đã sửa kế hoạch Task 11:
+  - chờ ≥ 30 s mới kết luận LSE;
+  - tiêu chí FR7 đổi thành "seq tăng ≥ 1";
+  - trỏ tới mục "Thêm vào Task 11".
+  - Bước Task 10 "kwh_next ≥ KWH_SLOTS thì ghi ngay" ở kế hoạch đã được thay bằng ghi bù khi điện ổn định (spec §5.6).
+- Còn ngoài phạm vi, chưa sửa:
+  - `giai_dap/tao_hoi_dap.py:298` còn ghi "4 trang xoay vòng";
+  - hàng `UI_OLED_FLIP_Y` trong BAN_GIAO.md vỡ do comment 2 dòng (có từ trước).
+
+## Minor để lại (chép từ sổ SDD trước khi xóa thư mục tạm)
+
+- T1:
+  - Chưa test bão hòa Acc ở 2^32−1.
+  - Vector `v` thiếu ca yymm//100 > 99 và tháng 13.
+  - Vài điểm hình thức trong test Python.
+- T2:
+  - `civil_from_sec` trên năm 2099 chưa test; thiếu ca 2000-02-29 và ca chuỗi sai độ dài.
+  - `tvec` cắt dòng > 1023 ký tự mà không báo.
+  - `nv_log_plan` với n == 0 trả ô 0.
+- T3:
+  - `n_run` kẹp ≤ 8 trước khi lọc lớp; không thể xảy ra.
+  - Bộ test energy im lặng ở thẻ lạ và khi bị cắt.
+- T4: các nhánh `nilm_tariff_ok` chưa test hết.
+- T5:
+  - LSE lên sau khi đã FAIL vẫn không được nhận. Nay đã nâng lên 30 s nhưng vẫn không nhận LSE lên muộn.
+  - Ở trạng thái RUN không kiểm lại LSERDY.
+  - Chưa xử lý LSEBYP còn sót.
+- T6:
+  - `set_time` không có cận trên (đường UART đã kẹp 2099).
+  - Ghi kWh dùng chung bộ đếm saves/errors với các bản ghi khác.
+  - Lỗi `bsp_rtc_set` chỉ thấy qua `rtc_err`.
+  - Ghi khẩn chờ khóa ≤ 20 ms; đo ở T11.
+- T7: sụt áp < 110 V sau khi đã canh gây ngắt nhầm và dùng mất ô khẩn; kiểm ở T11. Việc vlq chưa có trên OLED đã xử lý bằng M8.
+- T8:
+  - Vị trí trường trong `stat`.
+  - `kwh dev` khóa nhiều lần.
+  - `cmd_pzem` đọc trong 2 đoạn găng tách nhau.
+  - `ssd1306.h` còn ghi "3 font".
+  - Chưa có test Python cho đường set_time bị lệch.
+- T9:
+  - Bố cục dồn trái, chưa căn phải như bản vẽ 01/02.
+  - TAT ở cột 17.
+  - Hàng RTC dài hơn 21 ký tự khi bộ đếm Flash có 10 chữ số.
+  - Comment của s_dev; comment bộ đệm ghi 28, thực tế 29.
+  - Lỗi "BAN" đã xử lý bằng M9.
+- T10: ngưỡng dsp_vloss chưa ghi vào docs/04 và CLAUDE.md. Hai mục CLAUDE.md và FR7 đã xử lý bằng M1, M2.
+- Rà cuối:
+  - M6: chưa có test PC cho vòng lặp kWh của svc_storage.
+  - M7: dòng `kwh` không có thời điểm.
+  - Q1, Q2 như trên.
