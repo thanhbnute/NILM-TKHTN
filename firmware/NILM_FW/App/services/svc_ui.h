@@ -10,7 +10,7 @@
  *            s_stats từng trường 32 bit đọc không khóa
  * Lỗi      : OLED không trả lời → oled_errors++, máy vẫn đo; thử gỡ kẹt bus và khởi tạo lại mỗi UI_OLED_RETRY_MS.
  *            Dòng cuối trang TONG đổi thành thanh cảnh báo đảo màu: LOI ADC, MAT AP, CHAM BIEN ADC,
- *            CAL MAC DINH, MAT PZEM (theo thứ tự ưu tiên). Trang THIET BI không lấy được khóa NILM → "THIET BI  BAN"; trang TONG khi đó coi như chưa có giờ, chưa có giá
+ *            CAL MAC DINH, MAT PZEM (theo thứ tự ưu tiên). Trang THIET BI không lấy được khóa NILM → "THIET BI  BAN" (lớp vừa xóa bằng "nilm clr" → vẽ như Khac); trang TONG khi đó coi như chưa có giờ, chưa có giá
  * Hằng số  : UI_PERIOD_MS, UI_OLED_RETRY_MS, UI_BTN_DEBOUNCE_MS, PZEM_STALE_MS
  * Cách thử : nhìn OLED; rút dây OLED khi đang chạy rồi cắm lại (≤ 5 s phải hiện lại); bấm Chọn đổi trang */
 #ifndef SVC_UI_H

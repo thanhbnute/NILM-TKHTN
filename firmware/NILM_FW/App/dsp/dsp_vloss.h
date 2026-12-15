@@ -2,7 +2,8 @@
  * Lớp      : dsp
  * Vào/Ra   : MeasFrame mỗi 20 ms → true đúng 1 lần khi áp lưới biến mất sau khi đã "canh"
  * Gọi từ   : svc_meas (process_half, ngay sau dsp_calib_apply)
- * Dùng chung: dsp_vloss_t do svc_meas giữ, chỉ T_Measure đụng tới
+ * Dùng chung: dsp_vloss_t do svc_meas giữ, chỉ T_Measure ghi; T_Storage đọc armed qua svc_meas_mains_ok (điện lưới
+ *            ổn định thì mới xóa trang 63)
  * Lỗi      : không có (hàm thuần)
  * Hằng số  : KWH_VLOSS_MV, KWH_VARM_MV, KWH_ARM_FRAMES
  * Cách thử : test_vloss.c (5 test) */

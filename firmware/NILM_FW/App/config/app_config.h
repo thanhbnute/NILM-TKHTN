@@ -114,7 +114,8 @@
 
 /* ---- RTC (bsp_rtc; bộ đếm = số giây từ 2000-01-01 00:00:00 giờ Việt Nam, spec kWh mục 5.3) */
 #define RTC_SEC_MIN             820540800U  /* 2026-01-01 00:00:00; bộ đếm nhỏ hơn thì coi là chưa đặt giờ */
-#define RTC_LSE_TIMEOUT_MS      5000U   /* chờ LSE khởi động tối đa (tính từ bsp_rtc_init); quá hạn → FAIL, không thử lại */
+/* tSU(LSE) điển hình ~3 s, thạch anh Blue Pill có thể lâu hơn (5 s trước rà cuối 15/12); không chặn: T_NILM hỏi mỗi 1 s */
+#define RTC_LSE_TIMEOUT_MS      30000U  /* chờ LSE khởi động tối đa (tính từ bsp_rtc_init); quá hạn → FAIL, không thử lại */
 #define RTC_SPIN_MAX            100000U /* lần đọc tối đa khi chờ RSF/RTOFF (≈ 14 ms); bình thường ≤ 3 chu kỳ RTCCLK ≈ 92 µs */
 
 /* ---- NILM: task T_NILM (svc_nilm) */

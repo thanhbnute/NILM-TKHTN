@@ -4,9 +4,9 @@
  *            q_stream (khi bật "stream"), mọi khung vào q_meas cho T_NILM, svc_capture; replay: 256 B (64 × u16 V,
  *            u16 I) → 84 B REPLAY_OUT
  * Gọi từ   : T_Measure (task); ngắt DMA1_Channel1 (qua bsp_adc, chỉ đặt cờ); T_Comm (replay, set_stream);
- *            T_UI, T_Comm (latest, stats)
+ *            T_UI, T_Comm (latest, stats); T_Storage (mains_ok, trước khi xóa trang 63)
  * Dùng chung: s_latest, s_latest_raw ghi/đọc trong taskENTER_CRITICAL; s_stats từng trường 32 bit đọc không khóa;
- *            trạng thái replay chỉ T_Comm dùng
+ *            s_vloss chỉ T_Measure ghi, T_Storage đọc cờ armed (1 byte) không khóa; trạng thái replay chỉ T_Comm dùng
  * Lỗi      : ADC không chạy → stats.start_err ≠ 0, task vẫn báo sống; quá MEAS_WAIT_MS không có ngắt → timeouts++;
  *            hai nửa cùng xong (task trễ > 20 ms) → overruns++; hàng đợi đầy → stream_drops++ / nilm_drops++
  * Hằng số  : MEAS_N_PER_FRAME, MEAS_FRAME_MS, MEAS_WAIT_MS, PROTO_REPLAY_OUT_LEN
@@ -58,6 +58,10 @@ void svc_meas_set_stream(bool on);
 
 /* true nếu đang bật luồng */
 bool svc_meas_streaming(void);
+
+/* true khi điện lưới ổn định: dsp_vloss đang canh (áp ≥ KWH_VARM_MV liên tục KWH_ARM_FRAMES khung, chưa mất lại).
+ * T_Storage hỏi trước khi xóa trang 63. Chạy bằng USB (0 V) hoặc ADC hỏng: luôn false. */
+bool svc_meas_mains_ok(void);
 
 /* Xử lý 1 khung REPLAY_IN (in: len = 256 B, 64 × {u16 V, u16 I} LE) bằng bộ DSP riêng, hiệu chuẩn đang dùng.
  * seq = 0 thì khởi tạo lại bộ DSP replay. Ghi PROTO_REPLAY_OUT_LEN byte vào out.

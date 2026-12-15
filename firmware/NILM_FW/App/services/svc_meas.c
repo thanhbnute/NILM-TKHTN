@@ -149,6 +149,11 @@ bool svc_meas_streaming(void)
     return s_stream;
 }
 
+bool svc_meas_mains_ok(void)
+{
+    return s_vloss.armed;   /* chỉ T_Measure ghi (dsp_vloss_push); đọc 1 byte là nguyên tử trên Cortex-M3 */
+}
+
 app_err_t svc_meas_replay(const uint8_t *in, uint16_t len, uint16_t seq, uint8_t *out, uint16_t cap)
 {
     if (len != (uint16_t)(MEAS_N_PER_FRAME * 4U) || cap < PROTO_REPLAY_OUT_LEN) {
