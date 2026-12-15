@@ -34,6 +34,7 @@ set(APP_SRC_COMMON
     ${APP_DIR}/common/nv_log.c
     ${APP_DIR}/common/nv_record.c
     ${APP_DIR}/common/proto.c
+    ${APP_DIR}/common/ui_btn.c
 )
 set(APP_SRC_BSP
     ${APP_DIR}/bsp/bsp_adc.c

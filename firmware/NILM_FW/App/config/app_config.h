@@ -53,6 +53,9 @@
 #define CAPTURE_FRAMES    8U         /* lệnh "cap": số khung 20 ms mẫu thô chụp liền nhau (2 KB RAM) */
 #define UI_OLED_RETRY_MS  5000U      /* OLED lỗi: thử gỡ kẹt và khởi tạo lại sau khoảng này */
 #define UI_BTN_DEBOUNCE_MS 150U      /* hai lần bấm cách nhau ít hơn thì bỏ lần sau */
+#define UI_BTN_HOLD_START_MS 1000U   /* giữ từ mốc này thì không còn là bấm nhanh, bắt đầu đếm ngược */
+#define UI_BTN_HOLD_MS    5000U      /* giữ đủ khoảng này thì xóa (kWh hoặc tập học) */
+#define UI_BTN_POLL_MS    50U        /* nhịp T_UI khi đang có nút đè */
 #define UI_OLED_FLIP_X    0U         /* 1: lật cột (lệnh 0xA1), 0: không (0xA0). Chữ soi gương trái–phải: đổi giá trị này */
 #define UI_OLED_FLIP_Y    0U         /* 1: quét hàng ngược (0xC8), 0: xuôi (0xC0). Chữ lộn trên–dưới: đổi giá trị này;
                                        lộn đầu 180°: đổi cả hai. Module của nhóm (12/12/2026): cả hai = 0 */
