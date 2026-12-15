@@ -22,6 +22,7 @@
 #define NV_TYPE_NILM0 3U            /* tập học NILM, đoạn 0 (byte 0–203 của nilm_train_t 612 B) */
 #define NV_TYPE_NILM1 4U            /* … đoạn 1 (byte 204–407) */
 #define NV_TYPE_NILM2 5U            /* … đoạn 2 (byte 408–611) */
+#define NV_TYPE_KWH   6U            /* nilm_energy_t đóng gói 54 B (kWh tháng, hôm nay, từng lớp) */
 #define NV_TYPE_CALIB 2U            /* dsp_calib_t (12 B), k Q14. Kiểu 1 (k Q15, trước 14/12/2026) bị từ chối → mặc định */
 
 /* Tổng số byte của bản ghi có payload len byte (luôn chẵn, để ghi flash theo nửa word) */
