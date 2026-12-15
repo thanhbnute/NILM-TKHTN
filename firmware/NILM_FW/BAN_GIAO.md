@@ -7,8 +7,8 @@ Quy tắc và cách đọc: `docs/04_QuyTac_Firmware.md`.
 
 ```
 size_report: Debug/NILM_FW.elf
-  Flash:  55872 / 61440 B (90.9 %), kết thúc 0x0800DA40 (vùng lưu trữ từ 0x0800F000)
-  RAM  :  18896 / 19456 B (97.1 %): .data 20, .bss 17844, ._user_heap_stack 1028
+  Flash:  56048 / 61440 B (91.2 %), kết thúc 0x0800DAF0 (vùng lưu trữ từ 0x0800F000)
+  RAM  :  18904 / 19456 B (97.2 %): .data 20, .bss 17852, ._user_heap_stack 1028
 PASS
 ```
 
@@ -34,6 +34,7 @@ PASS
 | bsp | `bsp_flash.h` | Xóa/ghi/đọc flash nội, CHỈ trong vùng lưu trữ 0x0800F000–0x0800FFFF (4 trang cuối, 1 KB/trang) | svc_storage (chủ duy nhất, quy tắc D2) | một task; trong lúc xóa trang (~20 ms) CPU đứng chờ flash → ngắt bị trễ, có thể mất 1 khung đo |
 | bsp | `bsp_i2c.h` | I2C1 (PB6 SCL, PB7 SDA, 400 kHz) chế độ hỏi vòng có thời hạn, cho OLED SSD1306 | dev_ssd1306 (chủ duy nhất, quy tắc D2) trong T_UI | chỉ T_UI dùng; không có ngắt I2C |
 | bsp | `bsp_io.h` | 2 nút (Học PB12, Chọn PB13, kéo lên, ngắt EXTI cạnh xuống) và LED trạng thái PC13 (sáng mức thấp) | svc_ui (nút), app_supervisor (LED nhịp tim) | callback đặt 1 lần lúc khởi động; LED chỉ app_supervisor ghi |
+| bsp | `bsp_rtc.h` | Đồng hồ thời gian thực RTC (LSE 32,768 kHz, giữ bằng pin VBAT), điều khiển thẳng bằng thanh ghi | app_main (bsp_rtc_init, trước RTOS); T_NILM qua svc_energy (poll, get, set mỗi 1 s) | sau khởi động chỉ T_NILM gọi poll/get/set (D2); state, state_name, error_count ai cũng đọc được |
 | bsp | `bsp_sys.h` | Đồng hồ hệ thống: bộ đếm chu kỳ DWT (đo thời gian xử lý), ms từ lúc khởi động, reset mềm | mọi lớp trên (svc_meas đo thời gian DSP, svc_cli lệnh "stat"/"reset") | chỉ đọc thanh ghi; an toàn từ mọi task và ngắt |
 | bsp | `bsp_uart.h` | USART1 (PC: PA9/PA10, DMA nhận vòng + DMA gửi) và USART3 (PZEM: PB10/PB11, ngắt, 9600) | svc_comm (cổng PC), svc_pzem (cổng PZEM), app_main (gửi chặn trước scheduler) | callback sự kiện chạy trong ngắt (USART1/DMA mức 6, USART3 mức 7) → chỉ báo cờ/semaphore |
 | bsp | `bsp_wdg.h` | Watchdog độc lập IWDG (LSI, chia 32, nạp 2500 → 2,0 s danh định, 1,33 s xấu nhất ở LSI 60 kHz) | app_supervisor (T_Super, chỉ khi mọi task báo sống), app_main (trước scheduler) | chỉ T_Super gọi sau khi scheduler chạy (quy tắc D2) |
@@ -74,7 +75,7 @@ PASS
 - **Gọi từ:** mọi lớp
 - **Dùng chung:** chỉ đọc lúc biên dịch
 - **Lỗi:** static assert ở cuối file chặn cấu hình sai (ví dụ khung không đủ 1 chu kỳ 50 Hz)
-- **Hằng số:** MEAS_*, TASK chu kỳ *_PERIOD_MS, NV_*, COMM_*, CLI_*, PZEM_*, NILM_*
+- **Hằng số:** MEAS_*, TASK chu kỳ *_PERIOD_MS, NV_*, COMM_*, CLI_*, PZEM_*, NILM_*, RTC_*
 - **Cách thử:** build.py (biên dịch); đổi một hằng số thì chạy lại host_test.py và build.py
 
 ### `App/config/app_tasks.h` — Bảng task duy nhất: tên, hàm vào, ưu tiên, ngăn xếp (X-macro)
@@ -356,6 +357,26 @@ Hàm public:
 - `bool bsp_io_btn_down(uint8_t btn);` — true nếu nút đang được nhấn
 - `void bsp_io_led(bool on);` — Bật/tắt LED trạng thái
 - `void bsp_io_led_toggle(void);` — Đảo LED trạng thái
+
+### `App/bsp/bsp_rtc.h` — Đồng hồ thời gian thực RTC (LSE 32,768 kHz, giữ bằng pin VBAT), điều khiển thẳng bằng thanh ghi
+
+- **Lớp:** bsp
+- **Vào/Ra:** RCC->BDCR, RTC->CRL/PRL/CNT (RM0008 mục 7.3.9 và 18) ↔ số giây u32 tính từ 2000-01-01 00:00:00 giờ VN
+- **Gọi từ:** app_main (bsp_rtc_init, trước RTOS); T_NILM qua svc_energy (poll, get, set mỗi 1 s)
+- **Dùng chung:** sau khởi động chỉ T_NILM gọi poll/get/set (D2); state, state_name, error_count ai cũng đọc được
+- **Lỗi:** LSE không lên trong RTC_LSE_TIMEOUT_MS, hoặc chờ RSF/RTOFF quá RTC_SPIN_MAX lần → đếm (bsp_rtc_error_count)
+- **Hằng số:** RTC_LSE_TIMEOUT_MS, RTC_SPIN_MAX (app_config.h); BSP_RTC_PRL
+- **Cách thử:** chỉ thử trên mạch (Task 11): lệnh "time" đặt/đọc giờ, "stat" xem rtc_err; rút nguồn (có pin) rồi cắm lại, giờ vẫn chạy
+
+Hàm public:
+
+- `void bsp_rtc_init(void);` — Khởi động RTC, không chờ LSE. Gọi trước RTOS, sau bsp_fault_init (cần xung PWR/BKP và bit DBP đã bật). RTC đang chạy bằng LSE (có pin) → chờ RSF rồi RUN, giữ nguyên bộ đếm. Chưa chạy → bật LSEON, sang START (RTCSEL đang chọn LSI/HSE thì reset miền backup trước).
+- `void bsp_rtc_poll(uint32_t now_ms);` — Ở START: có LSERDY thì chọn LSE, bật RTC, đặt PRL và CNT = 0, sang RUN; quá RTC_LSE_TIMEOUT_MS kể từ init thì sang FAIL (không thử lại tới lần khởi động sau). Trạng thái khác: không làm gì. now_ms = bsp_sys_ms(); T_NILM gọi mỗi 1 s
+- `uint8_t bsp_rtc_state(void);` — Trạng thái hiện tại: BSP_RTC_OFF / START / RUN / FAIL
+- `const char *bsp_rtc_state_name(uint8_t st);` — Tên trạng thái "OFF" "START" "RUN" "FAIL"; mã lạ → "?"
+- `APP_MUST_CHECK app_err_t bsp_rtc_get(uint32_t *sec);` — Đọc bộ đếm giây (CNTH, CNTL, CNTH; hai lần CNTH khác nhau thì đọc lại CNTL). STATE nếu chưa RUN; PARAM nếu sec NULL
+- `APP_MUST_CHECK app_err_t bsp_rtc_set(uint32_t sec);` — Ghi bộ đếm giây (kèm ghi lại PRL) trong chế độ cấu hình. STATE nếu chưa RUN; TIMEOUT (đếm lỗi) nếu RTOFF không lên
+- `uint32_t bsp_rtc_error_count(void);` — Số lần lỗi: LSE không lên, chờ RSF/RTOFF quá hạn
 
 ### `App/bsp/bsp_sys.h` — Đồng hồ hệ thống: bộ đếm chu kỳ DWT (đo thời gian xử lý), ms từ lúc khởi động, reset mềm
 
@@ -993,6 +1014,9 @@ Tổng ngăn xếp task: 4608 B.
 | `TARIFF_PRICE_VND_4` | `3456U` |  |
 | `TARIFF_PRICE_VND_5` | `3844U` |  |
 | `TARIFF_VAT_PCT` | `8U` |  |
+| `RTC_SEC_MIN` | `820540800U` | 2026-01-01 00:00:00; bộ đếm nhỏ hơn thì coi là chưa đặt giờ |
+| `RTC_LSE_TIMEOUT_MS` | `5000U` | chờ LSE khởi động tối đa (tính từ bsp_rtc_init); quá hạn → FAIL, không thử lại |
+| `RTC_SPIN_MAX` | `100000U` | lần đọc tối đa khi chờ RSF/RTOFF (≈ 14 ms); bình thường ≤ 3 chu kỳ RTCCLK ≈ 92 µs |
 | `NILM_QUEUE_DEPTH` | `4U` | hàng đợi qMeas T_Measure → T_NILM: 4 khung = 80 ms |
 | `NILM_WAIT_MS` | `100U` | T_NILM chờ khung tối đa chừng này rồi báo sống |
 | `NILM_LOCK_MS` | `50U` | chờ mutex NILM tối đa (T_NILM quá hạn thì bỏ khung) |

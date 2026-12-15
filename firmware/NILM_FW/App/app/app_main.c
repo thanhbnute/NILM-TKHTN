@@ -14,6 +14,7 @@
 #include "app_supervisor.h"
 #include "app_tasks.h"
 #include "bsp_fault.h"
+#include "bsp_rtc.h"
 #include "bsp_sys.h"
 #include "bsp_uart.h"
 #include "bsp_wdg.h"
@@ -82,6 +83,7 @@ void app_main_init(void)
     bsp_fault_init();      /* đọc + xóa nguyên nhân reset, nối APP_ASSERT vào ghi lỗi */
     bsp_sys_init();
     bsp_wdg_init();
+    bsp_rtc_init();        /* cần DBP (bsp_fault_init); không chờ LSE, T_NILM gọi bsp_rtc_poll mỗi 1 s */
     bsp_wdg_refresh();
     svc_calib_init();      /* đọc flash (svc_storage), chưa cần RTOS */
     svc_nilm_init();       /* tập học rỗng (Task 7: nạp trang 62), chưa cần RTOS */

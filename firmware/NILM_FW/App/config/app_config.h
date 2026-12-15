@@ -4,7 +4,7 @@
  * Gọi từ   : mọi lớp
  * Dùng chung: chỉ đọc lúc biên dịch
  * Lỗi      : static assert ở cuối file chặn cấu hình sai (ví dụ khung không đủ 1 chu kỳ 50 Hz)
- * Hằng số  : MEAS_*, TASK chu kỳ *_PERIOD_MS, NV_*, COMM_*, CLI_*, PZEM_*, NILM_*
+ * Hằng số  : MEAS_*, TASK chu kỳ *_PERIOD_MS, NV_*, COMM_*, CLI_*, PZEM_*, NILM_*, RTC_*
  * Cách thử : build.py (biên dịch); đổi một hằng số thì chạy lại host_test.py và build.py */
 #ifndef APP_CONFIG_H
 #define APP_CONFIG_H
@@ -103,6 +103,11 @@
 #define TARIFF_PRICE_VND_4      3456U
 #define TARIFF_PRICE_VND_5      3844U
 #define TARIFF_VAT_PCT          8U
+
+/* ---- RTC (bsp_rtc; bộ đếm = số giây từ 2000-01-01 00:00:00 giờ Việt Nam, spec kWh mục 5.3) */
+#define RTC_SEC_MIN             820540800U  /* 2026-01-01 00:00:00; bộ đếm nhỏ hơn thì coi là chưa đặt giờ */
+#define RTC_LSE_TIMEOUT_MS      5000U   /* chờ LSE khởi động tối đa (tính từ bsp_rtc_init); quá hạn → FAIL, không thử lại */
+#define RTC_SPIN_MAX            100000U /* lần đọc tối đa khi chờ RSF/RTOFF (≈ 14 ms); bình thường ≤ 3 chu kỳ RTCCLK ≈ 92 µs */
 
 /* ---- NILM: task T_NILM (svc_nilm) */
 #define NILM_QUEUE_DEPTH        4U      /* hàng đợi qMeas T_Measure → T_NILM: 4 khung = 80 ms */
