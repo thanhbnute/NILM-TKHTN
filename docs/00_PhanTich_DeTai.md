@@ -292,7 +292,7 @@ Tiêu chí và trọng số (tổng 100):
 | Đo áp | Biến áp, ZMPT101B (module), phân áp trực tiếp | Biến áp T1 9 VAC chạy không tải | Có cách ly, xuyên lỗ, không phải module, giá 58 nghìn |
 | Nguồn | Biến áp + 7805; HLK-PM01 (module); nguồn tụ | Biến áp T2 + cầu diode + L7805 | Nguồn tụ không cách ly nên bị loại. HLK là module. Biến áp + 7805 sửa được và minh họa được B7 |
 | Hiển thị | OLED SSD1306 I2C; LCD1602; LED 7 đoạn | OLED 0,96" | Chỉ 2 dây, vẽ được đồ họa, 3,3 V, 57 nghìn |
-| Lưu trữ | Flash nội; EEPROM AT24C; thẻ SD | Flash nội, 4 trang ghi xoay vòng | Không tốn tiền. Ghi 10 phút/lần thì tuổi thọ khoảng 9 năm (tính ở B5.3) |
+| Lưu trữ | Flash nội; EEPROM AT24C; thẻ SD | Flash nội, 4 trang ghi xoay vòng | Không tốn tiền. Ghi 10 phút/lần thì tuổi thọ khoảng 2,85 năm (tính ở B5.3, nhật ký chỉ còn trang 63) |
 | Đồng hồ | RTC nội + VBAT; DS3231 | RTC nội + CR2032 | Blue Pill đã có thạch anh 32,768 kHz |
 | Phần mềm | FreeRTOS; vòng lặp chính + ngắt | FreeRTOS (CMSIS-RTOS v2) | Các task có chu kỳ khác nhau. Áp dụng đúng L10 |
 | Thuật toán | kNN; cây quyết định; mạng nơ-ron | kNN + ngưỡng loại bỏ | Học thêm thiết bị ngay trên máy. Không cần FPU |
@@ -564,19 +564,48 @@ Ghi chú về flash:
 | Trang 60 | 0x0800F000 | Hệ số hiệu chuẩn (KV, KI, PHASECAL), bản A |
 | Trang 61 | 0x0800F400 | Hệ số hiệu chuẩn, bản B (ghi luân phiên với bản A, bản có seq lớn hơn thắng) |
 | Trang 62 | 0x0800F800 | Tập học NILM: 3 bản ghi `nv_record` kiểu 3/4/5, mỗi bản 214 B (8 B đầu + 204 B + CRC), cùng seq, ghép thành `nilm_train_t` 612 B (≤ 64 mẫu, ≤ 8 lớp có tên) |
-| Trang 63 | 0x0800FC00 | Nhật ký điện năng ghi xoay vòng (v2, chưa làm) |
+| Trang 63 | 0x0800FC00 | Nhật ký điện năng (firmware 1.1): 16 ô × 64 B, bản ghi `nv_record` kiểu 6 (8 B đầu + 54 B + CRC), ghi tuần tự, ô cuối (ô 15) dành cho ghi khẩn |
 
 Cập nhật 14/12/2026 (NILM bản C): tên thiết bị và tập học chuyển sang trang 62, nên nhật ký điện năng chỉ còn
 trang 63. Tập học chỉ có 1 bản: mất điện lúc ghi thì lần khởi động sau báo `load=CRC` và tập học rỗng; khi đó nạp
 lại từ PC bằng `python/nilm_eval.py upload`. Ghi tập học chỉ khi có lệnh `nilm save`, nên trang 62 gần như không mòn.
-Hai dòng tính tuổi thọ dưới đây viết cho 2 trang nhật ký; với 1 trang thì tuổi thọ còn khoảng một nửa.
 
-- Mỗi bản ghi nhật ký 40 B, mỗi trang chứa 25 bản ghi.
-- Ghi 10 phút một lần thì một trang dùng được 250 phút.
-- Flash chịu 10.000 lần xóa, nên tuổi thọ ≈ 10⁴ × 2 trang × 250 phút ≈ 9,5 năm [Chắc chắn].
+**Nhật ký điện năng ở trang 63** (cập nhật 15/12/2026, firmware 1.1; chi tiết ở
+`docs/superpowers/specs/2026-12-15-kwh-tien-dien-design.md` mục 5.6)
+
+- Ô k nằm ở 0x0800FC00 + 64·k. Bản ghi kWh có bộ đếm seq riêng.
+- Payload 54 B, little-endian, đóng gói từng trường (không chép nguyên struct):
+
+  | Offset | Kiểu | Trường |
+  |---|---|---|
+  | 0 | u32 | wh_total (Wh tháng) |
+  | 4 | u32 | wh_day (Wh hôm nay) |
+  | 8 | u32 × 8 | wh_cls (Wh từng lớp đã học) |
+  | 40 | u16 | yymm (0 = chưa biết) |
+  | 42 | u16 | bind_crc (CRC16 tên các lớp đã gắn) |
+  | 44 | u8 | dd (0 = chưa biết) |
+  | 45 | u8 | n_bind |
+  | 46 | u8 × 8 | n_on (số lần bật từng lớp) |
+
+- Kiểm khi đọc (E5): CRC đúng; kỳ là (yymm = 0, dd = 0) hoặc YY 26…99, MM 1…12, dd 1…31; n_bind ≤ 8. Sai thì bỏ ô đó.
+  Phần lẻ dưới 1 Wh không lưu: mỗi bộ cộng mất < 1 Wh mỗi lần khởi động.
+- Lúc khởi động (trước RTOS): đọc 16 ô, lấy ô hợp lệ có seq lớn nhất (bằng nhau thì lấy ô đứng sau). Ô ghi kế tiếp là
+  ô ngay sau ô không trắng cuối cùng; ô hỏng vẫn tính là đã dùng, không ghi đè. Không có ô hợp lệ: bắt đầu từ 0, kỳ
+  chưa biết (`kwh` báo `load=EMPTY` hoặc `load=CRC`).
+- Ghi thường (T_Storage): đóng gói dưới mutex NILM (≤ 20 ms), ghi vào ô kế tiếp rồi đọc lại so sánh. Ô kế tiếp ≥ 15 thì
+  xóa trang rồi ghi ô 0, nên ô cuối luôn trắng cho ghi khẩn. Ghi khi:
+  - định kỳ 10 phút, bỏ qua nếu payload giống bản cuối (so CRC16), nên máy không tải không làm mòn flash;
+  - sang ngày/tháng, gắn lại hoặc gắn thêm tập học, lệnh `kwh save`, `kwh reset`;
+  - lúc T_Storage bắt đầu chạy mà trang đã hết ô trắng (ví dụ sau một lần ghi khẩn vào ô 15).
 - Ghi khẩn khi mất điện:
   - Phát hiện Vrms kênh áp < 50 % trong 1 chu kỳ.
-  - Ghi bản ghi ≤ 64 B (32 half-word × ~52 µs ≈ 1,7 ms) vào ô đã xóa sẵn.
+  - Ghi bản ghi 64 B (32 half-word × ~52 µs ≈ 1,7 ms) vào ô trắng kế tiếp, không bao giờ xóa trang. Hết ô trắng thì bỏ
+    qua và đếm 1 lỗi.
+- Tuổi thọ [Chắc chắn, tính theo số lần ghi]: mỗi lần xóa trang có 15 lần ghi thường. Ghi liên tục mỗi 10 phút thì
+  1 lần xóa / 150 phút, nên 10⁴ lần xóa ≈ 2,85 năm (thay cho 9,5 năm tính cho 2 trang, bản ghi 40 B trước đây). Máy
+  rảnh (số không đổi) mòn ít hơn nhiều.
+- Rủi ro [Chắc chắn]: mất điện đúng lúc đang xóa trang (20–40 ms, khoảng 1 lần mỗi 150 phút) thì trang trắng và mất số
+  liệu cả tháng. Xác suất cho mỗi lần mất điện ≈ 40 ms / 150 phút ≈ 4,4·10⁻⁶. Chấp nhận, và ghi vào báo cáo.
 
 ### B5.4 Chọn MCU
 

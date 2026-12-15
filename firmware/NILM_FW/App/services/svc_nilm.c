@@ -1,4 +1,4 @@
-/* svc_nilm.c — T_NILM: MeasFrame → Decimator → Nilm → vòng sự kiện. Mọi trạng thái nằm sau mutex NILM. */
+/* svc_nilm.c — T_NILM: MeasFrame → Decimator → Nilm → vòng sự kiện, svc_energy. Mọi trạng thái nằm sau mutex NILM. */
 #include "svc_nilm.h"
 
 #include <string.h>
@@ -11,6 +11,7 @@
 #include "nilm_core.h"
 #include "nilm_dec.h"
 #include "nilm_knn.h"
+#include "svc_energy.h"
 #include "svc_storage.h"
 
 _Static_assert(PROTO_NILM_NAME_LEN == NILM_NAME_LEN, "tên trong proto_nilm_ev_t phải dài bằng tên lớp");
@@ -110,7 +111,7 @@ static void ev_put(const nilm_decision_t *d)
     s_has_ev = true;
 }
 
-/* Xử lý 1 khung khi giữ khóa: fit lại, hủy học quá hạn, Decimator → Nilm → vòng sự kiện */
+/* Xử lý 1 khung khi giữ khóa: fit lại, hủy học quá hạn, Decimator → Nilm → vòng sự kiện, rồi cộng điện năng */
 static void step(const MeasFrame *m)
 {
     if (s_dirty) {
@@ -125,7 +126,9 @@ static void step(const MeasFrame *m)
     nilm_decision_t d;
     if (nilm_dec_push(&s_dec, m, &s) && nilm_core_push(&s_core, &s_knn, &s_train, &s, &d)) {
         ev_put(&d);
+        svc_energy_event_locked(&d);
     }
+    svc_energy_frame_locked(m, &s_core);    /* sau Nilm: danh sách đang chạy đã cập nhật theo khung này */
 }
 
 void svc_nilm_task(void *arg)
@@ -136,16 +139,20 @@ void svc_nilm_task(void *arg)
     for (;;) {
         alive_beat((uint8_t)APP_TASK_NILM);
         MeasFrame m;
-        if (osMessageQueueGet(s_q, &m, NULL, NILM_WAIT_MS) != osOK) {
-            continue;       /* hết hạn chờ: chỉ để báo sống */
-        }
+        /* hết hạn chờ khung (ADC dừng) vẫn lấy khóa để tick: đồng hồ, sang ngày, gắn tập học vẫn chạy */
+        const bool got = osMessageQueueGet(s_q, &m, NULL, NILM_WAIT_MS) == osOK;
         if (svc_nilm_lock(NILM_LOCK_MS) != APP_OK) {
-            miss++;
+            if (got) {
+                miss++;     /* chỉ đếm khi có khung bị bỏ */
+            }
             continue;
         }
         s_cnt.lock_timeouts += miss;
         miss = 0;
-        step(&m);
+        if (got) {
+            step(&m);
+        }
+        svc_energy_tick_locked(bsp_sys_ms(), &s_train);
         svc_nilm_unlock();
     }
 }

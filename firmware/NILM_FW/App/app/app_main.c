@@ -23,6 +23,7 @@
 #include "svc_calib.h"
 #include "svc_cli.h"
 #include "svc_comm.h"
+#include "svc_energy.h"
 #include "svc_meas.h"
 #include "svc_nilm.h"
 #include "svc_pzem.h"
@@ -86,7 +87,8 @@ void app_main_init(void)
     bsp_rtc_init();        /* cần DBP (bsp_fault_init); không chờ LSE, T_NILM gọi bsp_rtc_poll mỗi 1 s */
     bsp_wdg_refresh();
     svc_calib_init();      /* đọc flash (svc_storage), chưa cần RTOS */
-    svc_nilm_init();       /* tập học rỗng (Task 7: nạp trang 62), chưa cần RTOS */
+    svc_nilm_init();       /* nạp tập học trang 62, chưa cần RTOS */
+    svc_energy_init();     /* nạp nhật ký kWh trang 63, gắn tập học vừa nạp; cần bsp_rtc_init, svc_nilm_init */
     boot_banner();
 }
 
