@@ -4,13 +4,13 @@
  * Gọi từ   : mọi lớp
  * Dùng chung: chỉ đọc lúc biên dịch
  * Lỗi      : static assert ở cuối file chặn cấu hình sai (ví dụ khung không đủ 1 chu kỳ 50 Hz)
- * Hằng số  : MEAS_*, TASK chu kỳ *_PERIOD_MS, NV_*, COMM_*, CLI_*, PZEM_*, NILM_*, RTC_*
+ * Hằng số  : MEAS_*, TASK chu kỳ *_PERIOD_MS, NV_*, COMM_*, CLI_*, PZEM_*, NILM_*, KWH_*, TARIFF_*, RTC_*
  * Cách thử : build.py (biên dịch); đổi một hằng số thì chạy lại host_test.py và build.py */
 #ifndef APP_CONFIG_H
 #define APP_CONFIG_H
 
 /* Phiên bản firmware, in ra bởi lệnh "ver" và trang HỆ THỐNG */
-#define APP_FW_VERSION_STR "1.0.0"
+#define APP_FW_VERSION_STR "1.1.0"   /* 1.1: nhật ký kWh ở trang 63 (bố cục flash đổi) */
 
 /* ---- Lấy mẫu (khớp CubeMX: TIM3 PSC 0, ARR 22499 ở 72 MHz) */
 #define MEAS_FS_HZ           3200U   /* tần số lấy mẫu mỗi kênh */
@@ -41,7 +41,8 @@
 #define NV_AREA_END_ADDR   0x08010000U
 #define NV_CAL_A_ADDR      0x0800F000U  /* trang 60: hiệu chuẩn bản A */
 #define NV_CAL_B_ADDR      0x0800F400U  /* trang 61: hiệu chuẩn bản B */
-#define NV_NILM_ADDR       0x0800F800U  /* trang 62: tập học NILM (3 bản ghi 214 B); trang 63 để dành (nhật ký kWh) */
+#define NV_NILM_ADDR       0x0800F800U  /* trang 62: tập học NILM (3 bản ghi 214 B) */
+#define NV_KWH_ADDR        0x0800FC00U  /* trang 63: nhật ký kWh, KWH_SLOTS ô × KWH_REC_LEN B ghi tuần tự */
 
 /* ---- UART với PC */
 #define COMM_BAUD_DEFAULT 115200U
@@ -91,6 +92,10 @@
 #define KWH_DT_MAX_MS           2000U   /* khoảng giữa 2 khung kẹp ở đây (mất khung, quay vòng ms) */
 #define KWH_P_MAX_DW            65535   /* P và mức từng thiết bị kẹp ở đây (6,5535 kW; P·Δt ≤ 65.535 × 2.000 vừa u32) */
 #define KWH_BIND_WAIT_S         30U     /* tập học ít lớp hơn lúc đã gắn: chờ chừng này giây rồi gắn lại (xóa kWh từng thiết bị) */
+#define KWH_REC_LEN             64U     /* bản ghi kWh: 8 B đầu nv_record + 54 B payload + 2 B CRC */
+#define KWH_SLOTS               16U     /* số ô trang 63 (16 × 64 B = 1 KB); ô cuối chừa cho ghi khẩn */
+#define KWH_LOCK_MS             20U     /* T_Storage chờ mutex NILM tối đa khi đóng gói bản ghi kWh (ghi khẩn cần nhanh) */
+#define KWH_TICK_MS             1000U   /* nhịp svc_energy trong T_NILM: RTC, sang ngày/tháng, gắn tập học */
 /* biểu giá sinh hoạt từ 1/11/2026 (SGGP: QĐ 2892/QĐ-BCT), đơn giá chưa VAT; VAT 8 % tới 31/12/2026, sau đó có thể về 10 %;
  * đặt mọi giá = 0 thì không hiện tiền */
 #define TARIFF_LIMIT_KWH_1      100U    /* bậc 1: 0..100 kWh; bậc 2 tới 200; bậc 3 tới 400; bậc 4 tới 700; bậc 5 trên 700 */

@@ -3,9 +3,11 @@
  * Vào/Ra   : vào MeasFrame 50 Hz qua hàng đợi qMeas (T_Measure gửi mọi khung); ra quyết định BẬT/TẮT trong vòng
  *            sự kiện NILM_EV_RING × proto_nilm_ev_t (T_Comm lấy), ảnh chụp svc_nilm_view_t (T_UI), số đếm (lệnh "nilm")
  * Gọi từ   : app_main (bind, init trước RTOS); T_NILM (svc_nilm_task); T_Comm (lệnh CLI, pop_event);
- *            T_UI (view); T_Storage (lock/train_locked/unlock khi ghi tập học, Task 7)
- * Dùng chung: tập học, kNN, trạng thái Nilm, vòng sự kiện và số đếm nằm sau 1 mutex (kế thừa ưu tiên, app_main
- *            tạo tĩnh). Mọi hàm (trừ bind, init, task) khóa tối đa NILM_LOCK_MS rồi mở
+ *            T_UI (view); T_Storage (lock/train_locked/unlock khi ghi tập học); svc_energy (lock/unlock trong
+ *            sum/dev/set_time/reset_month/pack; train_locked lúc init)
+ * Dùng chung: tập học, kNN, trạng thái Nilm, vòng sự kiện, số đếm và trạng thái svc_energy nằm sau 1 mutex (kế thừa
+ *            ưu tiên, app_main tạo tĩnh). Mọi hàm (trừ bind, init, task) khóa tối đa NILM_LOCK_MS rồi mở. T_NILM giữ
+ *            khóa mỗi khung (step + svc_energy_*_locked) và mỗi lần hết hạn chờ khung (svc_energy_tick_locked)
  * Lỗi      : khóa quá hạn → APP_ERR_TIMEOUT (T_NILM: lock_timeouts++, bỏ khung, Decimator tự gom lại);
  *            vòng sự kiện đầy → bỏ sự kiện cũ nhất, ev_lost++; học không có sự kiện BẬT trong
  *            NILM_LEARN_TIMEOUT_MS → hủy, learn_timeouts++
@@ -60,7 +62,8 @@ void svc_nilm_bind(osMessageQueueId_t q_meas, osMutexId_t mtx);
  * Gọi 1 lần trước khi RTOS chạy. */
 void svc_nilm_init(void);
 
-/* Vòng lặp T_NILM: chờ khung, fit lại khi tập học đổi, hủy học quá hạn, Decimator → Nilm → vòng sự kiện */
+/* Vòng lặp T_NILM: chờ khung, fit lại khi tập học đổi, hủy học quá hạn, Decimator → Nilm → vòng sự kiện → cộng điện
+ * năng (svc_energy); mỗi vòng, kể cả khi hết hạn chờ khung: svc_energy_tick_locked (tự giới hạn 1 s) */
 void svc_nilm_task(void *arg);
 
 /* Thêm 1 mẫu học x = (|ΔP| 0,1 W, |ΔQ| 0,1 var, |Δh3| mA) cho lớp name; T_NILM fit lại ở khung kế tiếp.
@@ -92,7 +95,8 @@ bool svc_nilm_pop_event(proto_nilm_ev_t *ev);
 /* Bỏ mọi sự kiện đang chờ (T_Comm gọi khi không gửi sự kiện lên PC) */
 void svc_nilm_drop_events(void);
 
-/* Khóa mutex NILM (chỉ svc_storage dùng khi ghi tập học); APP_ERR_TIMEOUT khi quá hạn, APP_ERR_STATE khi chưa bind */
+/* Khóa mutex NILM (svc_storage khi ghi tập học; svc_energy khi đọc/sửa điện năng); APP_ERR_TIMEOUT khi quá hạn,
+ * APP_ERR_STATE khi chưa bind */
 APP_MUST_CHECK app_err_t svc_nilm_lock(uint32_t timeout_ms);
 
 /* Mở mutex NILM sau svc_nilm_lock thành công */

@@ -1,4 +1,5 @@
-/* svc_storage.c — Hai trang flash A/B: bản mới ghi vào trang cũ hơn, nên luôn còn 1 bản tốt khi mất điện lúc ghi */
+/* svc_storage.c — Hai trang flash A/B: bản mới ghi vào trang cũ hơn, nên luôn còn 1 bản tốt khi mất điện lúc ghi.
+ * Trang 63: nhật ký kWh ghi tuần tự từng ô, ô cuối chừa cho ghi khẩn (nv_log). */
 #include "svc_storage.h"
 
 #include <stdbool.h>
@@ -8,8 +9,12 @@
 #include "app_config.h"
 #include "app_tasks.h"
 #include "bsp_flash.h"
+#include "bsp_sys.h"
+#include "crc16.h"
+#include "nv_log.h"
 #include "nv_record.h"
 #include "svc_calib.h"
+#include "svc_energy.h"
 #include "svc_nilm.h"
 
 #define CAL_LEN ((uint8_t)sizeof(dsp_calib_t))
@@ -24,6 +29,11 @@ _Static_assert(sizeof(dsp_calib_t) == 12U, "REC_LEN tính cho dsp_calib_t 12 B")
 _Static_assert(NILM_TRAIN_CHUNK * NILM_NREC == sizeof(nilm_train_t), "3 đoạn phải phủ đúng tập học 612 B");
 _Static_assert(NILM_REC_LEN == NV_RECORD_HDR_LEN + NILM_TRAIN_CHUNK + NV_RECORD_CRC_LEN, "NILM_REC_LEN");
 _Static_assert(NILM_REC_LEN * NILM_NREC <= NV_PAGE_SIZE, "3 bản ghi tập học phải nằm gọn trong trang 62");
+_Static_assert(KWH_REC_LEN == NV_RECORD_HDR_LEN + NILM_ENERGY_REC_LEN + NV_RECORD_CRC_LEN, "KWH_REC_LEN = 8 + 54 + 2");
+_Static_assert(KWH_REC_LEN * KWH_SLOTS == NV_PAGE_SIZE, "16 ô × 64 B phủ đúng trang 63");
+_Static_assert(NV_KWH_ADDR + NV_PAGE_SIZE == NV_AREA_END_ADDR, "nhật ký kWh là trang cuối (63)");
+_Static_assert(KWH_REC_LEN <= NILM_REC_LEN, "bản ghi kWh dùng chung bộ đệm s_nbuf");
+_Static_assert(KWH_SLOTS < 255U, "ô kế tiếp (≤ KWH_SLOTS) đếm bằng uint8_t");
 
 static const uint32_t s_slot_addr[2] = {NV_CAL_A_ADDR, NV_CAL_B_ADDR};
 
@@ -32,7 +42,8 @@ static uint32_t s_seq;          /* seq của bản mới nhất đã có trên f
 static uint8_t s_next_slot;     /* trang sẽ ghi lần tới (trang cũ hơn hoặc trang hỏng) */
 static svc_storage_stats_t s_stats;
 static uint32_t s_nilm_seq;                 /* seq của tập học trên flash (0 = chưa có) */
-static uint8_t s_nbuf[NILM_REC_LEN];        /* đọc/ghi bản ghi tập học (trước RTOS hoặc T_Storage) */
+static uint8_t s_nbuf[NILM_REC_LEN];        /* đọc/ghi bản ghi tập học và kWh (trước RTOS hoặc T_Storage) */
+static uint16_t s_kwh_crc;                  /* CRC16 payload của bản kWh mới nhất trên flash; 0 = không có */
 
 void svc_storage_bind(osMessageQueueId_t q_storage)
 {
@@ -107,22 +118,74 @@ app_err_t svc_storage_load_nilm(nilm_train_t *t)
     return APP_OK;
 }
 
-app_err_t svc_storage_request_save_nilm(void)
+/* Đọc ô k của trang 63 vào s_nbuf rồi mở (payload, seq): NV_LOG_OK / NV_LOG_BLANK (toàn 0xFF) / NV_LOG_BAD */
+static uint8_t kwh_read(uint8_t k, uint8_t payload[NILM_ENERGY_REC_LEN], uint32_t *seq)
 {
-    uint8_t req = (uint8_t)SVC_STORAGE_REQ_NILM;
+    /* k < KWH_SLOTS: độ lệch ≤ 15 × 64 = 960 B, vẫn trong trang 63 */
+    app_err_t e = bsp_flash_read(NV_KWH_ADDR + (uint32_t)k * KWH_REC_LEN, s_nbuf, (uint16_t)KWH_REC_LEN);
+    if (e == APP_OK) {
+        e = nv_record_unpack(s_nbuf, (uint16_t)KWH_REC_LEN, (uint8_t)NV_TYPE_KWH, payload,
+                             (uint8_t)NILM_ENERGY_REC_LEN, seq);
+    }
+    if (e == APP_OK) {
+        return nilm_energy_valid(payload) ? NV_LOG_OK : NV_LOG_BAD;    /* E5: dải kỳ, n_bind */
+    }
+    return e == APP_ERR_EMPTY ? NV_LOG_BLANK : NV_LOG_BAD;
+}
+
+app_err_t svc_storage_load_kwh(uint8_t payload[NILM_ENERGY_REC_LEN])
+{
+    uint8_t st[KWH_SLOTS];
+    uint32_t seq[KWH_SLOTS];
+    bool blank = true;
+    for (uint8_t k = 0; k < KWH_SLOTS; k++) {
+        seq[k] = 0U;
+        st[k] = kwh_read(k, payload, &seq[k]);
+        blank = blank && st[k] == NV_LOG_BLANK;
+    }
+    uint8_t best = 0;
+    uint8_t next = 0;
+    nv_log_scan(st, seq, (uint8_t)KWH_SLOTS, &best, &next);
+    s_stats.kwh_next = next;
+    s_kwh_crc = 0U;
+    if (best < KWH_SLOTS) {
+        uint32_t s = 0;
+        if (kwh_read(best, payload, &s) == NV_LOG_OK) {     /* đọc lại: payload đang giữ ô quét sau cùng */
+            s_stats.kwh_seq = s;
+            s_kwh_crc = crc16_modbus(payload, (uint16_t)NILM_ENERGY_REC_LEN);
+            return APP_OK;
+        }
+    }
+    return blank ? APP_ERR_EMPTY : APP_ERR_CRC;
+}
+
+/* Xếp 1 yêu cầu vào q_storage, không chờ */
+static app_err_t request(uint8_t req)
+{
     if (s_q == NULL || osMessageQueuePut(s_q, &req, 0U, 0U) != osOK) {
         return APP_ERR_FULL;
     }
     return APP_OK;
 }
 
+app_err_t svc_storage_request_save_nilm(void)
+{
+    return request((uint8_t)SVC_STORAGE_REQ_NILM);
+}
+
 app_err_t svc_storage_request_save_calib(void)
 {
-    uint8_t req = (uint8_t)SVC_STORAGE_REQ_CALIB;
-    if (s_q == NULL || osMessageQueuePut(s_q, &req, 0U, 0U) != osOK) {
-        return APP_ERR_FULL;
-    }
-    return APP_OK;
+    return request((uint8_t)SVC_STORAGE_REQ_CALIB);
+}
+
+app_err_t svc_storage_request_save_kwh(void)
+{
+    return request((uint8_t)SVC_STORAGE_REQ_KWH);
+}
+
+app_err_t svc_storage_request_urgent_kwh(void)
+{
+    return request((uint8_t)SVC_STORAGE_REQ_KWH_URGENT);
 }
 
 void svc_storage_stats(svc_storage_stats_t *st)
@@ -206,29 +269,102 @@ static app_err_t save_calib(void)
     return e;
 }
 
+/* Ghi payload p (CRC c) vào ô kế tiếp của trang 63 rồi đọc lại kiểm tra. Ghi thường: hết ô (chỉ còn ô cuối) thì xóa
+ * trang rồi ghi ô 0. Khẩn: không xóa, hết ô thì APP_ERR_FULL. Ô ghi hỏng vẫn tính là đã dùng. */
+static app_err_t write_kwh(const uint8_t p[NILM_ENERGY_REC_LEN], uint16_t c, bool urgent)
+{
+    bool erase = false;
+    uint8_t slot = 0;
+    app_err_t e = nv_log_plan(s_stats.kwh_next, (uint8_t)KWH_SLOTS, urgent, &erase, &slot);
+    if (e != APP_OK) {
+        return e;
+    }
+    if (erase) {
+        s_kwh_crc = 0U;     /* bản cuối mất cùng trang: lần ghi định kỳ sau không được bỏ qua */
+        e = bsp_flash_erase_page(NV_KWH_ADDR);
+        if (e != APP_OK) {
+            s_stats.kwh_next = (uint8_t)KWH_SLOTS;  /* coi như trang đầy: lần ghi thường sau xóa lại */
+            return e;
+        }
+    }
+    s_stats.kwh_next = (uint8_t)(slot + 1U);
+    const uint32_t addr = NV_KWH_ADDR + (uint32_t)slot * KWH_REC_LEN;  /* slot ≤ 15 (nv_log_plan): ≤ 960 B */
+    /* seq + 1 quay vòng sau 2^32 lần ghi (> 10^4 năm ở 1 lần / 10 phút): không xét */
+    e = nv_record_pack(s_nbuf, (uint16_t)KWH_REC_LEN, (uint8_t)NV_TYPE_KWH, s_stats.kwh_seq + 1U, p,
+                       (uint8_t)NILM_ENERGY_REC_LEN);
+    if (e == APP_OK) {
+        e = bsp_flash_write(addr, s_nbuf, (uint16_t)KWH_REC_LEN);
+    }
+    if (e == APP_OK) {
+        e = verify(addr, s_nbuf, (uint16_t)KWH_REC_LEN);
+    }
+    if (e == APP_OK) {
+        s_stats.kwh_seq++;
+        s_kwh_crc = c;
+        if (urgent) {
+            s_stats.kwh_urgent++;
+        }
+    }
+    return e;
+}
+
+/* Ghi kết quả 1 lần ghi vào bộ đếm (saves hoặc errors, last_err) */
+static void count_save(app_err_t e)
+{
+    s_stats.last_err = (uint8_t)e;
+    if (e == APP_OK) {
+        s_stats.saves++;
+    } else {
+        s_stats.errors++;
+    }
+}
+
+/* Đóng gói kWh (mutex NILM ≤ KWH_LOCK_MS) rồi ghi. Không force mà giống bản cuối trên flash thì bỏ qua, không đếm
+ * (máy không tải không làm mòn flash). Khóa quá hạn hay ghi hỏng thì đếm lỗi. */
+static void save_kwh(bool urgent, bool force)
+{
+    uint8_t p[NILM_ENERGY_REC_LEN];
+    app_err_t e = svc_energy_pack(p, KWH_LOCK_MS);
+    if (e == APP_OK) {
+        const uint16_t c = crc16_modbus(p, (uint16_t)NILM_ENERGY_REC_LEN);
+        if (!force && c == s_kwh_crc) {
+            return;
+        }
+        e = write_kwh(p, c, urgent);
+    }
+    count_save(e);
+}
+
 void svc_storage_task(void *arg)
 {
     (void)arg;
+    uint32_t due = bsp_sys_ms() + STORAGE_PERIOD_MS;
+    if (s_stats.kwh_next >= KWH_SLOTS) {
+        save_kwh(false, true);  /* hết ô trắng (vd. sau ghi khẩn vào ô cuối): xóa trang, có lại ô cho ghi khẩn */
+    }
     for (;;) {
         alive_beat((uint8_t)APP_TASK_STORAGE);
         uint8_t req = 0;
-        if (osMessageQueueGet(s_q, &req, NULL, 500U) != osOK) {
-            continue;   /* hết hạn chờ: chỉ để báo sống. v2: lưu kWh mỗi STORAGE_PERIOD_MS */
-        }
-        app_err_t e = APP_ERR_PARAM;
-        if (req == SVC_STORAGE_REQ_CALIB) {
-            e = save_calib();
-            if (e == APP_OK) {
-                s_stats.seq = s_seq;
+        if (osMessageQueueGet(s_q, &req, NULL, 500U) == osOK) {     /* hết hạn chờ: chỉ để báo sống */
+            if (req == SVC_STORAGE_REQ_KWH) {
+                save_kwh(false, true);
+            } else if (req == SVC_STORAGE_REQ_KWH_URGENT) {
+                save_kwh(true, false);
+            } else if (req == SVC_STORAGE_REQ_CALIB) {
+                const app_err_t e = save_calib();
+                if (e == APP_OK) {
+                    s_stats.seq = s_seq;
+                }
+                count_save(e);
+            } else if (req == SVC_STORAGE_REQ_NILM) {
+                count_save(save_nilm());
+            } else {
+                count_save(APP_ERR_PARAM);
             }
-        } else if (req == SVC_STORAGE_REQ_NILM) {
-            e = save_nilm();
         }
-        s_stats.last_err = (uint8_t)e;
-        if (e == APP_OK) {
-            s_stats.saves++;
-        } else {
-            s_stats.errors++;
+        if ((int32_t)(bsp_sys_ms() - due) >= 0) {   /* mod 2^32: đúng cả khi bộ đếm ms quay vòng */
+            due += STORAGE_PERIOD_MS;
+            save_kwh(false, false);
         }
     }
 }

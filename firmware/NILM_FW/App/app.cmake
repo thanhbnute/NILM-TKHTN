@@ -76,6 +76,7 @@ set(APP_SRC_SERVICES
     ${APP_DIR}/services/svc_capture.c
     ${APP_DIR}/services/svc_cli.c
     ${APP_DIR}/services/svc_comm.c
+    ${APP_DIR}/services/svc_energy.c
     ${APP_DIR}/services/svc_meas.c
     ${APP_DIR}/services/svc_nilm.c
     ${APP_DIR}/services/svc_pzem.c

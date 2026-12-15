@@ -7,8 +7,8 @@ Quy tắc và cách đọc: `docs/04_QuyTac_Firmware.md`.
 
 ```
 size_report: Debug/NILM_FW.elf
-  Flash:  56048 / 61440 B (91.2 %), kết thúc 0x0800DAF0 (vùng lưu trữ từ 0x0800F000)
-  RAM  :  18904 / 19456 B (97.2 %): .data 20, .bss 17852, ._user_heap_stack 1028
+  Flash:  58832 / 61440 B (95.8 %), kết thúc 0x0800E5D0 (vùng lưu trữ từ 0x0800F000)
+  RAM  :  19048 / 19456 B (97.9 %): .data 20, .bss 17996, ._user_heap_stack 1028
 PASS
 ```
 
@@ -58,10 +58,11 @@ PASS
 | services | `svc_capture.h` | Chụp CAPTURE_FRAMES khung mẫu thô liền nhau vào RAM để gửi về PC (thay oscilloscope) | T_Comm (arm, ready, release); T_Measure (feed) | s_state đổi theo một chiều IDLE →(T_Comm) ARMED →(T_Measure) FULL →(T_Comm) IDLE, ghi bằng __atomic có thứ tự release/acquire; s_buf chỉ T_Measure ghi khi ARMED, chỉ T_Comm đọc khi FULL |
 | services | `svc_cli.h` | Bảng lệnh văn bản qua UART PC: mỗi lệnh 1 dòng, trả lời 1 dòng "OK …" hoặc "ERR <mã> <tên>" | T_Comm (svc_comm); app_main (set_threads, trước khi RTOS chạy) | không giữ trạng thái riêng ngoài bảng thread (ghi 1 lần lúc khởi động); đọc số liệu các service |
 | services | `svc_comm.h` | Vòng lặp T_Comm: truyền nhận UART với PC, tách khung nhị phân và dòng lệnh, gửi luồng đo | T_Comm (task); ngắt USART1/DMA (qua bsp_uart, chỉ đặt cờ); T_Measure (notify_stream); T_Comm khác: không có | q_stream (app_main tạo, T_Measure ghi, T_Comm đọc); s_stats từng trường 32 bit đọc không khóa; bộ đệm nhận/gửi chỉ T_Comm dùng |
+| services | `svc_energy.h` | kWh tháng, hôm nay, từng thiết bị và tiền điện: giữ nilm_energy_t, giờ RTC, sang kỳ, gắn tập học | app_main_init (init, trước RTOS); T_NILM (*_locked, đang giữ mutex NILM); T_UI, T_Comm (sum, dev, set_time, reset_month); T_Storage (pack) | mọi trạng thái nằm sau mutex NILM (svc_nilm_lock), không có mutex riêng. Hàm *_locked chỉ gọi khi đang giữ khóa (không khóa lại); các hàm còn lại tự khóa có hạn chờ rồi mở. Chỉ T_NILM đụng RTC (D2) |
 | services | `svc_meas.h` | Vòng lặp T_Measure: mỗi 20 ms xử lý 64 cặp mẫu ADC → MeasFrame; xử lý khung REPLAY_IN | T_Measure (task); ngắt DMA1_Channel1 (qua bsp_adc, chỉ đặt cờ); T_Comm (replay, set_stream); T_UI, T_Comm (latest, stats) | s_latest, s_latest_raw ghi/đọc trong taskENTER_CRITICAL; s_stats từng trường 32 bit đọc không khóa; trạng thái replay chỉ T_Comm dùng |
-| services | `svc_nilm.h` | Nhận dạng thiết bị: vòng lặp T_NILM (Decimator → Nilm), tập học, vòng sự kiện, ảnh chụp cho OLED | app_main (bind, init trước RTOS); T_NILM (svc_nilm_task); T_Comm (lệnh CLI, pop_event); T_UI (view); T_Storage (lock/train_locked/unlock khi ghi tập học, Task 7) | tập học, kNN, trạng thái Nilm, vòng sự kiện và số đếm nằm sau 1 mutex (kế thừa ưu tiên, app_main tạo tĩnh). Mọi hàm (trừ bind, init, task) khóa tối đa NILM_LOCK_MS rồi mở |
+| services | `svc_nilm.h` | Nhận dạng thiết bị: vòng lặp T_NILM (Decimator → Nilm), tập học, vòng sự kiện, ảnh chụp cho OLED | app_main (bind, init trước RTOS); T_NILM (svc_nilm_task); T_Comm (lệnh CLI, pop_event); T_UI (view); T_Storage (lock/train_locked/unlock khi ghi tập học); svc_energy (lock/unlock trong sum/dev/set_time/reset_month/pack; train_locked lúc init) | tập học, kNN, trạng thái Nilm, vòng sự kiện, số đếm và trạng thái svc_energy nằm sau 1 mutex (kế thừa ưu tiên, app_main tạo tĩnh). Mọi hàm (trừ bind, init, task) khóa tối đa NILM_LOCK_MS rồi mở. T_NILM giữ khóa mỗi khung (step + svc_energy_*_locked) và mỗi lần hết hạn chờ khung (svc_energy_tick_locked) |
 | services | `svc_pzem.h` | Vòng lặp T_Pzem: mỗi PZEM_PERIOD_MS hỏi PZEM-004T qua USART3, đổi ra MeasFrame (src PZEM) | T_Pzem (task); ngắt USART3 (qua bsp_uart, chỉ đặt cờ); T_Comm (enable, latest, stats); T_UI (latest) | s_latest + s_t_ms ghi/đọc trong taskENTER_CRITICAL; s_enabled, s_stats đọc không khóa |
-| services | `svc_storage.h` | Lưu hiệu chuẩn (2 trang A/B ghi luân phiên) và tập học NILM (trang 62) vào flash nội; T_Storage | app_main_init (load_calib qua svc_calib_init, load_nilm qua svc_nilm_init, trước RTOS); T_Comm (request_save_calib, request_save_nilm); T_Storage (svc_storage_task) | q_storage (app_main tạo); s_seq, s_next_slot chỉ T_Storage ghi sau khi RTOS chạy; s_stats đọc không khóa (từng trường 32 bit); bộ đệm 214 B dùng chung cho đọc/ghi tập học (trước RTOS: load_nilm; sau đó chỉ T_Storage). Ghi tập học giữ mutex NILM suốt lúc xóa + ghi (T_NILM bỏ vài khung) |
+| services | `svc_storage.h` | Lưu hiệu chuẩn (trang 60/61 A/B), tập học NILM (trang 62), nhật ký kWh (trang 63); T_Storage | app_main_init (load_calib qua svc_calib_init, load_nilm qua svc_nilm_init, load_kwh qua svc_energy_init, trước RTOS); T_Comm (request_save_calib, request_save_nilm); T_NILM (request_save_kwh, qua svc_energy); T_Measure (request_urgent_kwh, khi mất điện); T_Storage (svc_storage_task) | q_storage (app_main tạo); s_seq, s_next_slot, s_stats.kwh_* chỉ T_Storage ghi sau khi RTOS chạy; s_stats đọc không khóa (từng trường ≤ 32 bit); bộ đệm 214 B dùng chung cho đọc/ghi tập học và kWh (trước RTOS: load_nilm, load_kwh; sau đó chỉ T_Storage). Ghi tập học giữ mutex NILM suốt lúc xóa + ghi (T_NILM bỏ vài khung); ghi kWh chỉ giữ mutex lúc đóng gói (≤ KWH_LOCK_MS) |
 | services | `svc_ui.h` | Vòng lặp T_UI: vẽ OLED mỗi UI_PERIOD_MS, nút Chọn đổi trang (TONG → THIET BI → CHAN DOAN → HE THONG) | T_UI (task); ngắt EXTI15_10 (qua bsp_io, chỉ đặt cờ); T_Comm (stats) | chỉ đọc số liệu service qua các hàm …_latest, …_stats, svc_nilm_view (khóa mutex NILM ≤ 50 ms); s_stats từng trường 32 bit đọc không khóa |
 | app | `app_main.h` | Điểm nối duy nhất giữa code CubeMX (Core/) và code nhóm (App/) | main.c (USER CODE 2, Error_Handler_Debug), freertos.c (RTOS_THREADS, StartDefaultTask, USER CODE 4/5), FreeRTOSConfig.h (configASSERT, USER CODE 1 — khai báo lại nguyên mẫu, xem ghi chú dưới) | không |
 | app | `app_supervisor.h` | Vòng lặp T_Super: kiểm nhịp sống các task, nạp watchdog, nháy LED | T_Super (task, ưu tiên cao nhất trong các task App/) | alive (bit theo mã task, ghi nguyên tử); s_seen chỉ T_Super dùng |
@@ -75,7 +76,7 @@ PASS
 - **Gọi từ:** mọi lớp
 - **Dùng chung:** chỉ đọc lúc biên dịch
 - **Lỗi:** static assert ở cuối file chặn cấu hình sai (ví dụ khung không đủ 1 chu kỳ 50 Hz)
-- **Hằng số:** MEAS_*, TASK chu kỳ *_PERIOD_MS, NV_*, COMM_*, CLI_*, PZEM_*, NILM_*, RTC_*
+- **Hằng số:** MEAS_*, TASK chu kỳ *_PERIOD_MS, NV_*, COMM_*, CLI_*, PZEM_*, NILM_*, KWH_*, TARIFF_*, RTC_*
 - **Cách thử:** build.py (biên dịch); đổi một hằng số thì chạy lại host_test.py và build.py
 
 ### `App/config/app_tasks.h` — Bảng task duy nhất: tên, hàm vào, ưu tiên, ngăn xếp (X-macro)
@@ -782,6 +783,28 @@ Hàm public:
 - `void svc_comm_notify_stream(void);` — T_Measure báo có MeasFrame mới trong hàng đợi luồng
 - `void svc_comm_stats(svc_comm_stats_t *st);` — Chép bộ đếm
 
+### `App/services/svc_energy.h` — kWh tháng, hôm nay, từng thiết bị và tiền điện: giữ nilm_energy_t, giờ RTC, sang kỳ, gắn tập học
+
+- **Lớp:** services
+- **Vào/Ra:** vào MeasFrame + thiết bị đang chạy (mỗi khung), quyết định BẬT (mỗi sự kiện), RTC + tập học (mỗi 1 s); ra svc_energy_sum_t / svc_energy_dev_t (OLED, CLI), payload 54 B cho trang 63 (T_Storage)
+- **Gọi từ:** app_main_init (init, trước RTOS); T_NILM (*_locked, đang giữ mutex NILM); T_UI, T_Comm (sum, dev, set_time, reset_month); T_Storage (pack)
+- **Dùng chung:** mọi trạng thái nằm sau mutex NILM (svc_nilm_lock), không có mutex riêng. Hàm *_locked chỉ gọi khi đang giữ khóa (không khóa lại); các hàm còn lại tự khóa có hạn chờ rồi mở. Chỉ T_NILM đụng RTC (D2)
+- **Lỗi:** khóa quá hạn → APP_ERR_TIMEOUT; set_time khi RTC chưa RUN → APP_ERR_STATE; lỗi RTC đếm ở bsp_rtc_error_count; nạp nhật ký lúc khởi động hỏng/trắng → bắt đầu từ 0 (kết quả ở sum.load)
+- **Hằng số:** KWH_TICK_MS, KWH_LOCK_MS, NILM_LOCK_MS, RTC_SEC_MIN, TARIFF_* (app_config.h); SVC_ENERGY_OTHER
+- **Cách thử:** phần thuần thử trên PC (host_test.py: nilm_vec_energy, nilm_vec_tariff, civil_vec); trên mạch (Task 11): "time", "kwh", "kwh dev", rút phích rồi cắm lại xem seq và wh
+
+Hàm public:
+
+- `void svc_energy_init(void);` — Nạp nhật ký trang 63 (hỏng hay trắng thì từ 0) rồi gắn tập học. Gọi 1 lần trước RTOS, sau bsp_rtc_init và svc_nilm_init (tập học đã nạp). Không khóa.
+- `void svc_energy_frame_locked(const MeasFrame *m, const nilm_core_t *c);` — Cộng điện năng của 1 khung theo thiết bị đang chạy trong c. T_NILM gọi, đang giữ khóa.
+- `void svc_energy_event_locked(const nilm_decision_t *d);` — Đếm số lần bật theo quyết định d. T_NILM gọi, đang giữ khóa.
+- `void svc_energy_tick_locked(uint32_t now_ms, const nilm_train_t *t);` — Nhịp 1 s (tự giới hạn 1 lần / KWH_TICK_MS, lần gọi đầu chạy ngay): RTC, đặt giờ chờ, sang ngày/tháng, gắn tập học t, xin ghi trang 63 khi có thay đổi. T_NILM gọi mỗi vòng, đang giữ khóa.
+- `APP_MUST_CHECK app_err_t svc_energy_sum(svc_energy_sum_t *s);` — Chép số liệu tổng vào s. APP_ERR_TIMEOUT: khóa quá NILM_LOCK_MS.
+- `APP_MUST_CHECK app_err_t svc_energy_dev(uint8_t cls, svc_energy_dev_t *d);` — Chép số liệu lớp cls (0…7) hoặc SVC_ENERGY_OTHER vào d. APP_ERR_RANGE nếu cls ≥ 8 và ≠ OTHER; TIMEOUT như sum.
+- `APP_MUST_CHECK app_err_t svc_energy_set_time(uint32_t sec);` — Gửi giờ cần đặt (giây từ 2000-01-01 giờ VN); T_NILM ghi vào RTC ở nhịp 1 s kế tiếp. APP_ERR_RANGE nếu sec < RTC_SEC_MIN; APP_ERR_STATE nếu RTC chưa RUN; TIMEOUT như sum.
+- `APP_MUST_CHECK app_err_t svc_energy_reset_month(void);` — Xóa số liệu tháng (tổng, hôm nay, từng thiết bị, số lần bật); có giờ thì nhận kỳ hiện tại, không thì giữ kỳ cũ; rồi xin ghi trang 63 ở nhịp 1 s kế tiếp. TIMEOUT như sum.
+- `APP_MUST_CHECK app_err_t svc_energy_pack(uint8_t out[NILM_ENERGY_REC_LEN], uint32_t timeout_ms);` — Đóng gói 54 B (nilm_energy_pack) cho bản ghi trang 63; chờ khóa tối đa timeout_ms. TIMEOUT khi quá hạn.
+
 ### `App/services/svc_meas.h` — Vòng lặp T_Measure: mỗi 20 ms xử lý 64 cặp mẫu ADC → MeasFrame; xử lý khung REPLAY_IN
 
 - **Lớp:** services
@@ -807,8 +830,8 @@ Hàm public:
 
 - **Lớp:** services
 - **Vào/Ra:** vào MeasFrame 50 Hz qua hàng đợi qMeas (T_Measure gửi mọi khung); ra quyết định BẬT/TẮT trong vòng sự kiện NILM_EV_RING × proto_nilm_ev_t (T_Comm lấy), ảnh chụp svc_nilm_view_t (T_UI), số đếm (lệnh "nilm")
-- **Gọi từ:** app_main (bind, init trước RTOS); T_NILM (svc_nilm_task); T_Comm (lệnh CLI, pop_event); T_UI (view); T_Storage (lock/train_locked/unlock khi ghi tập học, Task 7)
-- **Dùng chung:** tập học, kNN, trạng thái Nilm, vòng sự kiện và số đếm nằm sau 1 mutex (kế thừa ưu tiên, app_main tạo tĩnh). Mọi hàm (trừ bind, init, task) khóa tối đa NILM_LOCK_MS rồi mở
+- **Gọi từ:** app_main (bind, init trước RTOS); T_NILM (svc_nilm_task); T_Comm (lệnh CLI, pop_event); T_UI (view); T_Storage (lock/train_locked/unlock khi ghi tập học); svc_energy (lock/unlock trong sum/dev/set_time/reset_month/pack; train_locked lúc init)
+- **Dùng chung:** tập học, kNN, trạng thái Nilm, vòng sự kiện, số đếm và trạng thái svc_energy nằm sau 1 mutex (kế thừa ưu tiên, app_main tạo tĩnh). Mọi hàm (trừ bind, init, task) khóa tối đa NILM_LOCK_MS rồi mở. T_NILM giữ khóa mỗi khung (step + svc_energy_*_locked) và mỗi lần hết hạn chờ khung (svc_energy_tick_locked)
 - **Lỗi:** khóa quá hạn → APP_ERR_TIMEOUT (T_NILM: lock_timeouts++, bỏ khung, Decimator tự gom lại); vòng sự kiện đầy → bỏ sự kiện cũ nhất, ev_lost++; học không có sự kiện BẬT trong NILM_LEARN_TIMEOUT_MS → hủy, learn_timeouts++
 - **Hằng số:** NILM_QUEUE_DEPTH, NILM_WAIT_MS, NILM_LOCK_MS, NILM_LEARN_TIMEOUT_MS, NILM_EV_RING, NILM_VIEW_RUN (app_config.h); PROTO_NILM_* (proto.h)
 - **Cách thử:** thuật toán thử trên PC (host_test.py: nilm_vec_*); trên mạch: lệnh "nilm", "learn", "stat" xem nilm_drop; so quyết định với python/nilm_eval.py board (Task 9)
@@ -817,7 +840,7 @@ Hàm public:
 
 - `void svc_nilm_bind(osMessageQueueId_t q_meas, osMutexId_t mtx);` — Nhận hàng đợi qMeas (MeasFrame) và mutex NILM. Gọi 1 lần từ app_main trước khi RTOS chạy.
 - `void svc_nilm_init(void);` — Nạp tập học từ trang flash 62 (hỏng hay trắng thì rỗng, xem load trong status) rồi fit; xóa trạng thái chạy. Gọi 1 lần trước khi RTOS chạy.
-- `void svc_nilm_task(void *arg);` — Vòng lặp T_NILM: chờ khung, fit lại khi tập học đổi, hủy học quá hạn, Decimator → Nilm → vòng sự kiện
+- `void svc_nilm_task(void *arg);` — Vòng lặp T_NILM: chờ khung, fit lại khi tập học đổi, hủy học quá hạn, Decimator → Nilm → vòng sự kiện → cộng điện năng (svc_energy); mỗi vòng, kể cả khi hết hạn chờ khung: svc_energy_tick_locked (tự giới hạn 1 s)
 - `APP_MUST_CHECK app_err_t svc_nilm_add(const char *name, const int32_t x[3]);` — Thêm 1 mẫu học x = (|ΔP| 0,1 W, |ΔQ| 0,1 var, |Δh3| mA) cho lớp name; T_NILM fit lại ở khung kế tiếp. Lỗi của nilm_train_add (PARAM/RANGE/FULL) hoặc APP_ERR_TIMEOUT.
 - `APP_MUST_CHECK app_err_t svc_nilm_clear(void);` — Xóa tập học và trạng thái chạy (chưa ghi flash)
 - `APP_MUST_CHECK app_err_t svc_nilm_reset(void);` — Chỉ xóa trạng thái chạy (Decimator, Nilm, lượt học); giữ tập học
@@ -827,7 +850,7 @@ Hàm public:
 - `APP_MUST_CHECK app_err_t svc_nilm_class(uint8_t cls, char name[NILM_NAME_LEN], uint8_t *count);` — Tên và số mẫu của lớp cls; APP_ERR_RANGE khi cls ≥ số lớp
 - `bool svc_nilm_pop_event(proto_nilm_ev_t *ev);` — Lấy sự kiện cũ nhất khỏi vòng sự kiện; false khi rỗng hoặc khóa quá hạn
 - `void svc_nilm_drop_events(void);` — Bỏ mọi sự kiện đang chờ (T_Comm gọi khi không gửi sự kiện lên PC)
-- `APP_MUST_CHECK app_err_t svc_nilm_lock(uint32_t timeout_ms);` — Khóa mutex NILM (chỉ svc_storage dùng khi ghi tập học); APP_ERR_TIMEOUT khi quá hạn, APP_ERR_STATE khi chưa bind
+- `APP_MUST_CHECK app_err_t svc_nilm_lock(uint32_t timeout_ms);` — Khóa mutex NILM (svc_storage khi ghi tập học; svc_energy khi đọc/sửa điện năng); APP_ERR_TIMEOUT khi quá hạn, APP_ERR_STATE khi chưa bind
 - `void svc_nilm_unlock(void);` — Mở mutex NILM sau svc_nilm_lock thành công
 - `const nilm_train_t *svc_nilm_train_locked(void);` — Tập học; chỉ đọc khi đang giữ khóa (giữa svc_nilm_lock và svc_nilm_unlock)
 
@@ -849,15 +872,15 @@ Hàm public:
 - `void svc_pzem_stats(svc_pzem_stats_t *st);` — Chép bộ đếm
 - `void svc_pzem_task(void *arg);` — Thân task T_Pzem
 
-### `App/services/svc_storage.h` — Lưu hiệu chuẩn (2 trang A/B ghi luân phiên) và tập học NILM (trang 62) vào flash nội; T_Storage
+### `App/services/svc_storage.h` — Lưu hiệu chuẩn (trang 60/61 A/B), tập học NILM (trang 62), nhật ký kWh (trang 63); T_Storage
 
 - **Lớp:** services
-- **Vào/Ra:** vào yêu cầu ghi qua hàng đợi q_storage; ra bản ghi nv_record ở NV_CAL_A_ADDR / NV_CAL_B_ADDR, và 3 bản ghi 214 B (đoạn 204 B của nilm_train_t 612 B, cùng seq) ở NV_NILM_ADDR + 0 / 214 / 428
-- **Gọi từ:** app_main_init (load_calib qua svc_calib_init, load_nilm qua svc_nilm_init, trước RTOS); T_Comm (request_save_calib, request_save_nilm); T_Storage (svc_storage_task)
-- **Dùng chung:** q_storage (app_main tạo); s_seq, s_next_slot chỉ T_Storage ghi sau khi RTOS chạy; s_stats đọc không khóa (từng trường 32 bit); bộ đệm 214 B dùng chung cho đọc/ghi tập học (trước RTOS: load_nilm; sau đó chỉ T_Storage). Ghi tập học giữ mutex NILM suốt lúc xóa + ghi (T_NILM bỏ vài khung)
-- **Lỗi:** hàng đợi đầy → APP_ERR_FULL; xóa/ghi/kiểm lại hỏng → s_stats.errors++, giữ trang cũ còn tốt. Xóa 1 trang dừng CPU 20–40 ms (F3): T_Measure mất 1–2 khung, đếm ở "ovr"
-- **Hằng số:** NV_CAL_A_ADDR, NV_CAL_B_ADDR, NV_NILM_ADDR, NV_TYPE_CALIB, NV_TYPE_NILM0..2, NILM_TRAIN_CHUNK, NILM_SAVE_LOCK_MS, STORAGE_QUEUE_DEPTH
-- **Cách thử:** "cal set …" → "cal save" → reset → "cal"; "nilm save" → reset → "nilm" (crc, load=OK); "stat" xem st_save/st_err. Trang 62 chỉ 1 bản: mất điện lúc ghi thì lần khởi động sau load=CRC, tập học rỗng, nạp lại từ PC (python/nilm_eval.py upload)
+- **Vào/Ra:** vào yêu cầu ghi qua hàng đợi q_storage; ra bản ghi nv_record ở NV_CAL_A_ADDR / NV_CAL_B_ADDR, 3 bản ghi 214 B (đoạn 204 B của nilm_train_t 612 B, cùng seq) ở NV_NILM_ADDR + 0 / 214 / 428, và nhật ký kWh ở NV_KWH_ADDR: KWH_SLOTS ô × KWH_REC_LEN B (payload 54 B của svc_energy_pack), ghi tuần tự
+- **Gọi từ:** app_main_init (load_calib qua svc_calib_init, load_nilm qua svc_nilm_init, load_kwh qua svc_energy_init, trước RTOS); T_Comm (request_save_calib, request_save_nilm); T_NILM (request_save_kwh, qua svc_energy); T_Measure (request_urgent_kwh, khi mất điện); T_Storage (svc_storage_task)
+- **Dùng chung:** q_storage (app_main tạo); s_seq, s_next_slot, s_stats.kwh_* chỉ T_Storage ghi sau khi RTOS chạy; s_stats đọc không khóa (từng trường ≤ 32 bit); bộ đệm 214 B dùng chung cho đọc/ghi tập học và kWh (trước RTOS: load_nilm, load_kwh; sau đó chỉ T_Storage). Ghi tập học giữ mutex NILM suốt lúc xóa + ghi (T_NILM bỏ vài khung); ghi kWh chỉ giữ mutex lúc đóng gói (≤ KWH_LOCK_MS)
+- **Lỗi:** hàng đợi đầy → APP_ERR_FULL; xóa/ghi/kiểm lại hỏng → s_stats.errors++, giữ trang cũ còn tốt. kWh: ghi khẩn khi hết ô trắng, hoặc đóng gói quá hạn khóa → errors++; ô ghi hỏng vẫn tính là đã dùng. Xóa 1 trang dừng CPU 20–40 ms (F3): T_Measure mất 1–2 khung, đếm ở "ovr"; nilm_energy tự bù theo t_ms
+- **Hằng số:** NV_CAL_A_ADDR, NV_CAL_B_ADDR, NV_NILM_ADDR, NV_KWH_ADDR, NV_TYPE_CALIB, NV_TYPE_NILM0..2, NV_TYPE_KWH, NILM_TRAIN_CHUNK, NILM_SAVE_LOCK_MS, KWH_REC_LEN, KWH_SLOTS, KWH_LOCK_MS, STORAGE_PERIOD_MS, STORAGE_QUEUE_DEPTH
+- **Cách thử:** "cal set …" → "cal save" → reset → "cal"; "nilm save" → reset → "nilm" (crc, load=OK); "stat" xem st_save/st_err. Trang 62 chỉ 1 bản: mất điện lúc ghi thì lần khởi động sau load=CRC, tập học rỗng, nạp lại từ PC (python/nilm_eval.py upload). kWh: "kwh save" → reset → "kwh" (seq, load=OK); rút phích khi đang có tải → cắm lại, seq tăng 1 (Task 11); vòng ô trang 63 thử trên PC (nv_log_*)
 
 Hàm public:
 
@@ -866,6 +889,9 @@ Hàm public:
 - `APP_MUST_CHECK app_err_t svc_storage_request_save_calib(void);` — Xếp yêu cầu ghi hiệu chuẩn đang dùng; T_Storage ghi sau đó. APP_ERR_FULL nếu hàng đợi đầy.
 - `APP_MUST_CHECK app_err_t svc_storage_load_nilm(nilm_train_t *t);` — Đọc tập học ở trang 62 (trước RTOS). Hỏng thì t bị xóa rỗng: APP_ERR_EMPTY nếu cả 3 bản ghi trắng, APP_ERR_CRC nếu có bản hỏng, khác seq hoặc nilm_train_valid từ chối.
 - `APP_MUST_CHECK app_err_t svc_storage_request_save_nilm(void);` — Xếp yêu cầu ghi tập học NILM; T_Storage ghi sau đó. APP_ERR_FULL nếu hàng đợi đầy.
+- `APP_MUST_CHECK app_err_t svc_storage_load_kwh(uint8_t payload[NILM_ENERGY_REC_LEN]);` — Đọc KWH_SLOTS ô ở trang 63 (trước RTOS), chép payload của ô hợp lệ có seq lớn nhất. APP_ERR_EMPTY nếu mọi ô trắng, APP_ERR_CRC nếu không có ô hợp lệ (CRC, kiểu hoặc dải sai). Luôn đặt ô ghi kế tiếp.
+- `APP_MUST_CHECK app_err_t svc_storage_request_save_kwh(void);` — Xếp yêu cầu ghi kWh ngay (luôn ghi, kể cả khi giống bản cuối); không chờ. APP_ERR_FULL nếu hàng đợi đầy.
+- `APP_MUST_CHECK app_err_t svc_storage_request_urgent_kwh(void);` — Xếp yêu cầu ghi khẩn kWh (mất điện): ghi vào ô trắng, không xóa trang; không chờ. APP_ERR_FULL nếu hàng đợi đầy.
 - `void svc_storage_stats(svc_storage_stats_t *st);` — Chép bộ đếm
 - `void svc_storage_task(void *arg);` — Thân task T_Storage
 
@@ -936,7 +962,7 @@ Tổng ngăn xếp task: 4608 B.
 
 | Tên | Giá trị | Ghi chú |
 |---|---|---|
-| `APP_FW_VERSION_STR` | `"1.0.0"` |  |
+| `APP_FW_VERSION_STR` | `"1.1.0"` | 1.1: nhật ký kWh ở trang 63 (bố cục flash đổi) |
 | `MEAS_FS_HZ` | `3200U` | tần số lấy mẫu mỗi kênh |
 | `MEAS_N_PER_FRAME` | `64U` | số cặp mẫu mỗi khung (20 ms ở 50 Hz) |
 | `MEAS_FRAME_MS` | `20U` | chu kỳ khung |
@@ -961,7 +987,8 @@ Tổng ngăn xếp task: 4608 B.
 | `NV_AREA_END_ADDR` | `0x08010000U` |  |
 | `NV_CAL_A_ADDR` | `0x0800F000U` | trang 60: hiệu chuẩn bản A |
 | `NV_CAL_B_ADDR` | `0x0800F400U` | trang 61: hiệu chuẩn bản B |
-| `NV_NILM_ADDR` | `0x0800F800U` | trang 62: tập học NILM (3 bản ghi 214 B); trang 63 để dành (nhật ký kWh) |
+| `NV_NILM_ADDR` | `0x0800F800U` | trang 62: tập học NILM (3 bản ghi 214 B) |
+| `NV_KWH_ADDR` | `0x0800FC00U` | trang 63: nhật ký kWh, KWH_SLOTS ô × KWH_REC_LEN B ghi tuần tự |
 | `COMM_BAUD_DEFAULT` | `115200U` |  |
 | `COMM_BAUD_MIN` | `9600U` | dải lệnh "baud" (bsp_uart_pc_set_baud kiểm cùng dải) |
 | `COMM_BAUD_MAX` | `921600U` |  |
@@ -1004,6 +1031,10 @@ Tổng ngăn xếp task: 4608 B.
 | `KWH_DT_MAX_MS` | `2000U` | khoảng giữa 2 khung kẹp ở đây (mất khung, quay vòng ms) |
 | `KWH_P_MAX_DW` | `65535` | P và mức từng thiết bị kẹp ở đây (6,5535 kW; P·Δt ≤ 65.535 × 2.000 vừa u32) |
 | `KWH_BIND_WAIT_S` | `30U` | tập học ít lớp hơn lúc đã gắn: chờ chừng này giây rồi gắn lại (xóa kWh từng thiết bị) |
+| `KWH_REC_LEN` | `64U` | bản ghi kWh: 8 B đầu nv_record + 54 B payload + 2 B CRC |
+| `KWH_SLOTS` | `16U` | số ô trang 63 (16 × 64 B = 1 KB); ô cuối chừa cho ghi khẩn |
+| `KWH_LOCK_MS` | `20U` | T_Storage chờ mutex NILM tối đa khi đóng gói bản ghi kWh (ghi khẩn cần nhanh) |
+| `KWH_TICK_MS` | `1000U` | nhịp svc_energy trong T_NILM: RTC, sang ngày/tháng, gắn tập học |
 | `TARIFF_LIMIT_KWH_1` | `100U` | bậc 1: 0..100 kWh; bậc 2 tới 200; bậc 3 tới 400; bậc 4 tới 700; bậc 5 trên 700 |
 | `TARIFF_LIMIT_KWH_2` | `200U` |  |
 | `TARIFF_LIMIT_KWH_3` | `400U` |  |

@@ -85,9 +85,10 @@ OWNERS = {
     "bsp_uart_pc_": {"svc_comm.c", "app_main.c"},
     "bsp_adc_": {"svc_meas.c"},
     "bsp_wdg_": {"app_supervisor.c", "app_main.c"},
+    "bsp_rtc_": {"svc_energy.c", "app_main.c"},
 }
 OWNER_ANY = {"bsp_adc_read_regs", "bsp_adc_isr_count", "bsp_adc_error_count", "bsp_uart_pc_errors", "bsp_wdg_error_count",
-             "bsp_i2c_error_count"}
+             "bsp_i2c_error_count", "bsp_rtc_error_count", "bsp_rtc_state_name"}
 
 EXPECTED_PINS = {
     "PA0-WKUP": "ADCx_IN0", "PA1": "ADCx_IN1",
