@@ -28,7 +28,7 @@ Giao diện gồm OLED và 2 nút.
 
 | Mốc | Ngày | Tiêu chí | Nếu không đạt | Trạng thái (18/12) |
 |---|---|---|---|---|
-| Mốc 1 | 8/12 | P sai lệch ≤ 5 % so với PZEM, với tải điện trở, quạt và sạc laptop | Kích hoạt PA dự phòng (docs/02) | Đã qua, dùng PA chính. Chưa có biên bản số liệu: ghi ở chương Kết quả của báo cáo |
+| Mốc 1 | 8/12 | P sai lệch ≤ 5 % so với PZEM, với tải điện trở, quạt và sạc laptop | Kích hoạt PA dự phòng (docs/02) | Đạt, dùng PA chính. Đo lại 18/12: P lệch −0,35 % (ấm), −1,67 % (quạt), −2,96 % (sạc laptop); bảng ở `data/raw/2026-12-18/moc1_tong_hop.md` |
 | Mốc 2 | 15/12 | Nhận dạng chạy trên mạch thật, đúng ≥ 80 % trên bộ thử 5 thiết bị | Thu hẹp phạm vi theo kế hoạch rủi ro | Chưa thử chính thức (plan nilm-c, Task 11 bước 3–4) |
 
 ## Phần cứng đã chốt (PA chính)
