@@ -3,7 +3,7 @@
  * Vào/Ra   : vào MeasFrame 50 Hz qua hàng đợi qMeas (T_Measure gửi mọi khung); ra quyết định BẬT/TẮT trong vòng
  *            sự kiện NILM_EV_RING × proto_nilm_ev_t (T_Comm lấy), ảnh chụp svc_nilm_view_t (T_UI), số đếm (lệnh "nilm")
  * Gọi từ   : app_main (bind, init trước RTOS); T_NILM (svc_nilm_task); T_Comm (lệnh CLI, pop_event);
- *            T_UI (view); T_Storage (lock/train_locked/unlock khi ghi tập học); svc_energy (lock/unlock trong
+ *            T_UI (view, status, class; learn khi học bằng nút, clear khi giữ 2 nút); T_Storage (lock/train_locked/unlock khi ghi tập học); svc_energy (lock/unlock trong
  *            sum/dev/set_time/reset_month/pack; train_locked lúc init)
  * Dùng chung: tập học, kNN, trạng thái Nilm, vòng sự kiện, số đếm và trạng thái svc_energy nằm sau 1 mutex (kế thừa
  *            ưu tiên, app_main tạo tĩnh). Mọi hàm (trừ bind, init, task) khóa tối đa NILM_LOCK_MS rồi mở. T_NILM giữ
