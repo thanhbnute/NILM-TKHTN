@@ -1,8 +1,7 @@
 # Dự án NILM – Nhận dạng thiết bị điện từ một điểm đo
 
 Môn Thiết kế hệ thống nhúng (HCMUTE, GVHD PGS.TS Phan Văn Ca). Nhóm 3 người.
-Hạn: 2/12/2026 → 22/12/2026 (ngày 1 = 2/12). Bản này cập nhật từ file đặc tả gốc
-(C:\Users\THANH\Downloads\CLAUDE.md) theo các quyết định ngày 4/12/2026.
+Hạn: 2/12/2026 → 22/12/2026 (ngày 1 = 2/12).
 
 ## Mục tiêu
 Thiết bị đặt ở đầu nguồn ổ cắm kéo dài. Thiết bị đo điện áp V và dòng I, phát hiện thiết bị bật/tắt,
@@ -24,14 +23,13 @@ Giao diện gồm OLED và 2 nút.
 - Mua PZEM ngay từ đầu. PZEM vừa là phương án dự phòng, vừa là đồng hồ chuẩn để hiệu chuẩn PA chính.
 - Dùng 1 mạch in chung cho cả hai phương án; mạch có sẵn cổng cắm PZEM.
 - Firmware dùng chung một giao diện `MeasFrame`. Đổi nguồn dữ liệu không ảnh hưởng phần NILM.
-- Chỉ ăn mòn mạch in sau Mốc 1, khi đã có linh kiện thật để đo footprint.
 
 ## Mốc kiểm tra (go/no-go)
 
-| Mốc | Ngày | Tiêu chí | Nếu không đạt |
-|---|---|---|---|
-| Mốc 1 | 8/12 | P sai lệch ≤ 5 % so với PZEM, với tải điện trở, quạt và sạc laptop | Kích hoạt PA dự phòng (docs/02) |
-| Mốc 2 | 15/12 | Nhận dạng chạy trên mạch thật, đúng ≥ 80 % trên bộ thử 5 thiết bị | Thu hẹp phạm vi theo kế hoạch rủi ro |
+| Mốc | Ngày | Tiêu chí | Nếu không đạt | Trạng thái (18/12) |
+|---|---|---|---|---|
+| Mốc 1 | 8/12 | P sai lệch ≤ 5 % so với PZEM, với tải điện trở, quạt và sạc laptop | Kích hoạt PA dự phòng (docs/02) | Đã qua, dùng PA chính. Chưa có biên bản số liệu: ghi ở chương Kết quả của báo cáo |
+| Mốc 2 | 15/12 | Nhận dạng chạy trên mạch thật, đúng ≥ 80 % trên bộ thử 5 thiết bị | Thu hẹp phạm vi theo kế hoạch rủi ro | Chưa thử chính thức (plan nilm-c, Task 11 bước 3–4) |
 
 ## Phần cứng đã chốt (PA chính)
 
@@ -42,7 +40,7 @@ Giao diện gồm OLED và 2 nút.
 **Đo dòng**
 - Biến dòng SCT-013-000 (100 A : 50 mA). Thegioiic ghi tỉ số 1:1800, chuẩn là 2000.
 - Burden 180 Ω 1 % 1/2 W, dải đo đến 10 A RMS. Biến dòng cắm thẳng vào jack 3,5 mm PJ-307 (J2) hàn ở mép trên
-  mạch: đầu mũi → CT_P, thân → VMID_I (nhóm đổi 10/12/2026, thay domino KF301 + đầu chuyển jack).
+  mạch: đầu mũi → CT_P, thân → VMID_I.
 
 **Đo áp**
 - Biến áp T1 "220VAC ra 9VAC 200mA", chạy không tải. Một đầu thứ cấp nối GND.
@@ -51,8 +49,7 @@ Giao diện gồm OLED và 2 nút.
 **Nguồn**
 - Biến áp T2 cùng loại → cầu 4 × 1N4007 → tụ 2200 µF/25 V → L7805CV (có tản nhôm kẹp) → chân 5V của
   Blue Pill.
-- 220 V vào qua ổ cắm AC hình số 8 (IEC C8) hàn PCB, J1, cắm dây nguồn đầu C7 (10/12/2026, thay domino). Chân cách
-  12,2 mm; khoảng cách mặt bích → chân chưa đo.
+- 220 V vào qua ổ cắm AC hình số 8 (IEC C8) hàn PCB, J1, cắm dây nguồn đầu C7.
 - Phía sơ cấp có cầu chì 0,2 A tác động nhanh (F) 5×20 và MOV 07D471K (tùy chọn).
 - Điện 220 V được đưa lên PCB. Khoảng cách giữa phần cao áp (HV) và hạ áp (LV) ≥ 6 mm, có luật DRC riêng.
 
@@ -64,10 +61,10 @@ Giao diện gồm OLED và 2 nút.
 - Lọc chống chồng phổ:
   - Kênh áp: RC 11,25 kΩ (Thevenin của bộ phân áp) với 10 nF.
   - Kênh dòng: RC 10 kΩ với 10 nF.
-  - Hai bộ lọc làm 2 kênh lệch pha 0,34° (ngspice và Proteus; tính tay 0,19° bỏ sót tụ C3 ở VMID_V). Tính cả biến áp T1
+  - Hai bộ lọc làm 2 kênh lệch pha 0,34° (ngspice và Proteus). Tính cả biến áp T1
     thì ADC_V sớm hơn ADC_I khoảng 3,3°, chủ yếu do T1. Bù bằng phần mềm (PHASECAL), hiệu chuẩn trên mạch thật với PZEM.
   - Tụ 10 nF (C9, C10) dùng film polyester ±5 % (2A103J), không dùng tụ gốm, để hai kênh lệch pha ít và ít
-    trôi theo nhiệt (chốt 5/12/2026).
+    trôi theo nhiệt.
 - Bảo vệ chân ADC:
   - Bảo vệ chính là điện trở nối tiếp: R1 180 kΩ, R4 10 kΩ giữ dòng lỗi ≤ khoảng 2 mA (chân STM32 chịu 5 mA).
   - 1N4148 nối về 3,3 V và GND chỉ là bảo vệ phụ: dẫn ở khoảng 0,6 V, ngang diode trong chip, nên chỉ chia dòng lỗi.
@@ -76,8 +73,7 @@ Giao diện gồm OLED và 2 nút.
 - OLED SSD1306 0,96" I2C, nối bằng dây dupont vào header 4 chân, vì mỗi module xếp chân một kiểu.
 - 2 nút Học và Chọn. Bấm nhanh Chọn đổi trang, bấm nhanh Học vào chế độ học. Giữ Chọn 5 s xóa kWh;
   giữ cả 2 nút 5 s xóa tập học (đếm ngược trên OLED).
-- Pin CR2032 trên đế xuyên lỗ hàn thẳng lên mạch (BT1, khoảng chân 20,6 mm, đo đế thật trước khi ủi) nối vào VBAT
-  để giữ RTC (chốt 5/12/2026, thay đế có dây).
+- Pin CR2032 trên đế xuyên lỗ hàn thẳng lên mạch (BT1) nối vào VBAT để giữ RTC.
 - Header UART để thu dữ liệu và header PZEM.
 
 ## Phân bổ chân (đã chốt)
@@ -110,16 +106,20 @@ Giao diện gồm OLED và 2 nút.
 - Mỗi chu kỳ 20 ms:
   - Cộng dồn ΣV², ΣI², ΣV·I.
   - Q tính bằng V trễ 1/4 chu kỳ (16 mẫu).
-  - Goertzel hài bậc 3 và 5 của I (nếu kịp).
+  - Goertzel hài bậc 3 và 5 của I.
 - Task (theo Lecture 10):
 
   | Task | Ưu tiên | Chu kỳ |
   |---|---|---|
-  | T_Measure | cao | 20 ms |
-  | T_Pzem | trung bình | khoảng 1 s, chỉ chạy khi dùng PA dự phòng hoặc khi hiệu chuẩn |
-  | T_NILM | trung bình | |
-  | T_UI | thấp | 200 ms |
-  | T_Storage | thấp | 10 phút, hoặc khi mất điện |
+  | T_Super | High | 500 ms: kiểm nhịp các task, nạp watchdog |
+  | T_Measure | AboveNormal | 20 ms |
+  | T_Comm | Normal | theo lệnh UART |
+  | T_NILM | Normal | mỗi khung đo |
+  | T_Pzem | BelowNormal | 1 s, chỉ đọc khi bật `pzem on` |
+  | T_UI | Low | 200 ms, 50 ms khi đang giữ nút |
+  | T_Storage | Low | 10 phút, hoặc khi mất điện |
+
+  Bảng task và ngăn xếp ở `App/config/app_tasks.h`; đọc ngăn xếp còn trống trên mạch bằng lệnh `stat stk`.
 
 - Lưu dữ liệu:
   - Dùng flash nội, 4 trang cuối × 1 KB: trang 60/61 hiệu chuẩn bản A/B (ghi luân phiên), trang 62 tập học (1 bản),
@@ -134,13 +134,9 @@ Giao diện gồm OLED và 2 nút.
 ## Thuật toán NILM
 - Phát hiện sự kiện: so trung vị của đoạn ổn định trước và sau, không so 2 mẫu kề nhau.
   Chỉ xét thiết bị ≥ 20 W.
-- Đặc trưng:
-  - Bắt buộc: ΔP, ΔQ.
-  - Nếu kịp: ΔI3, ΔI5, tỉ số dòng khởi động.
-  - Chuẩn hóa trước khi đưa vào kNN.
+- Đặc trưng: ΔP, ΔQ, Δh3 (dòng hài bậc 3), chuẩn hóa trước khi đưa vào kNN.
 - kNN:
   - Có ngưỡng loại bỏ: quá ngưỡng thì báo "không xác định".
-  - Thử tổ hợp 2 thiết bị (nếu kịp).
   - Học trên máy: tối đa 6 thiết bị × 10 mẫu. Đường nạp từ PC vẫn cho 8 lớp, 64 mẫu.
   - Ghép cặp sự kiện bật–tắt để cộng kWh.
 - Viết và tinh chỉnh bằng Python trên dữ liệu thu qua UART TRƯỚC, rồi mới chuyển sang C.
@@ -154,13 +150,16 @@ docs/01_KeHoach_PA_Chinh.md     kế hoạch PA tự thiết kế (3 vòng xoắ
 docs/02_KeHoach_PA_DuPhong.md   kế hoạch PA PZEM (điều kiện kích hoạt, phần thay đổi)
 docs/03_HuongDan_MoPhong_Proteus.md  hướng dẫn mô phỏng phần analog trên Proteus 8.15 (file lưu ở sim/proteus/)
 docs/04_QuyTac_Firmware.md      34 quy tắc firmware, các lớp, đặt tên, bàn giao. ĐỌC TRƯỚC KHI SỬA FIRMWARE
-docs/superpowers/               spec + kế hoạch firmware v1 (12/12/2026)
+docs/superpowers/               spec, kế hoạch (đã rút gọn) và sổ quyết định (ledger) của từng đợt firmware
+docs/oled/                      ảnh mô phỏng các trang OLED
+docs/bao_cao/                   mẫu báo cáo Word: sửa gen_mau_bao_cao.py rồi chạy lại
 firmware/NILM_FW/               project CubeMX (CMake). Code nhóm chỉ ở App/; build: py -3.11 -I firmware/NILM_FW/tools/build.py
                                 (chạy check_rules → biên dịch → size_report → sinh BAN_GIAO.md)
-python/                         công cụ PC: nilm_uart.py (lệnh, thu dữ liệu), dsp_ref.py (mô hình tham chiếu khớp từng bit)
+python/                         công cụ PC: nilm_uart.py (lệnh, thu dữ liệu), nilm_eval.py (nạp tập học, chấm điểm);
+                                mô hình tham chiếu khớp từng bit: dsp_ref.py, nilm_ref.py, energy_ref.py
 sim/ngspice/run_ngspice.py      chạy ngspice của KiCad ra số kỳ vọng cho docs/03 (ket_qua.json, cir/*.cir)
 sim/ket_qua/                    kết quả mô phỏng: README (bảng kết quả, lỗi đã gặp) + ảnh Proteus theo ngày,
-                                mô phỏng nhiệt KiTherm ở kitherm_2026-12-06/
+                                mô phỏng nhiệt KiTherm ở kitherm_2026-12-06/ (không đưa vào báo cáo)
 sim/kicad/gen_sim_sch.py        tạo 3 project KiCad mô phỏng (01_KenhAp, 02_KhoiNguon, 03_KenhDong), mở bằng
                                 Inspect → Simulator; tự chạy ERC + ngspice và so với ket_qua.json (docs/03 mục 10)
 bom/BOM_NILM.xlsx               BOM có link Thegioiic, giá tra ngày 4/12/2026, shop dự phòng ICDayRoi.
@@ -184,28 +183,18 @@ hardware/NILM_Board/            dự án KiCad 10 (xem README.md): tạo lại b
 - MSYS2 GCC 15.2 ở `C:\msys64\ucrt64\bin` (không có trong PATH): dùng cho test C chạy trên PC.
 - Python 3.11 có openpyxl, python-docx, python-pptx, pyserial, numpy, matplotlib. Không có pytest, scipy, sklearn.
 - uv và git đã có.
-- KiTherm 0.2.0 đã cài ngày 5/12/2026 (người dùng đồng ý): `uv tool install "kitherm[all] @ git+https://github.com/samerps/KiTherm"`,
-  lệnh `kitherm` ở `C:\Users\THANH\.local\bin`. Có NumPy, SciPy, Gmsh 4.15, SPARTA (GPU MX330); kicad-cli trỏ tới
-  `E:\Kicad\bin\kicad-cli.exe` trong `~/.config/kicad_thermal/settings.json`. Cấu hình mô phỏng: `hardware/NILM_Board/NILM_Board.thermal.json`,
-  do `hardware/NILM_Board/scripts/thermal_cases.py` ghi (7 ca, `--run` để chạy). Kết quả 6/12 ở `sim/ket_qua/kitherm_2026-12-06/`.
-  GPU MX330 chỉ 1,92 GiB nên lưới phải để thô (fine 0.3 / copper 1 / max 5, bật `per_part`, khoảng 110 nghìn nút, giải khoảng 1 phút).
-  Biên đối lưu tự nhiên phải có `emissivity` 0,9. Thiếu bức xạ thì U1 nóng hơn thực tế khoảng 8 °C.
-  Bổ sung 6/12/2026 (người dùng yêu cầu "cài đầy đủ"):
-  - Thư viện mô hình 3D có sẵn của KiCad: `model_dirs` → `E:\Kicad\share\kicad\3dmodels`.
-    Từ 10/12/2026, 41/45 footprint trên mạch có mô hình 3D, chỉ thiếu lỗ vít H1–H4 (bảng `MODELS` trong
-    `scripts/gen_lib.py`, cộng các mô hình nhóm gắn trong KiCad; xem README mạch mục 12). Mô hình tự vẽ hoặc tự tải lưu ở
-    `hardware/NILM_Board/lib/NILM.3dshapes/` (J1 ổ C8 do `scripts/gen_3d.py` tạo, J2 `pj-307.step`).
-    Nguồn nhiệt trong KiTherm vẫn dùng khối thân khai báo trong `thermal_cases.py`, không dùng mô hình 3D.
-  - Elmer 26.1 (bản zip, không GUI, không MPI, tải từ mirror funet của CSC) giải nén ở `E:\Elmer\Elmer-26.1`,
-    khai báo `elmer_bin`. Chỉ dùng khi chọn Solver = Elmer; mặc định vẫn là SPARTA.
-    Gỡ: xóa thư mục `E:\Elmer` và khóa `elmer_bin` trong settings.json. Bản cấu hình cũ: `settings.json.bak_0612`.
+- KiTherm 0.2.0 (mô phỏng nhiệt PCB, cài 5/12/2026 bằng `uv tool`, lệnh `kitherm` ở `C:\Users\THANH\.local\bin`),
+  cấu hình ở `hardware/NILM_Board/NILM_Board.thermal.json`, cách chạy trong skill `kitherm-pcb-thermal`.
+  Gỡ: `uv tool uninstall kitherm`. Elmer 26.1 ở `E:\Elmer` (chỉ dùng khi chọn Solver = Elmer); gỡ: xóa thư mục và
+  khóa `elmer_bin` trong `~/.config/kicad_thermal/settings.json`.
+- Thư viện mô hình 3D của KiCad: 41/45 footprint trên mạch có mô hình (thiếu lỗ vít H1–H4); mô hình tự làm ở
+  `hardware/NILM_Board/lib/NILM.3dshapes/`.
 
 ## Quy ước làm việc
 - Dụng cụ đo chỉ có đồng hồ vạn năng. Dùng ADC + Python thay cho oscilloscope.
 - UART 115200 không đủ để gửi liên tục (cần khoảng 12,8 KB/s). Chụp từng đợt vào RAM rồi gửi, hoặc
   nâng tốc độ lên 460800.
-- 220 V KHÔNG được đưa lên breadboard. Ở vòng 1, biến áp và cầu chì nằm trong hộp riêng, chỉ đưa 9 VAC ra
-  breadboard.
+- 220 V KHÔNG được đưa lên breadboard.
 - Code người dùng đặt trong vùng USER CODE BEGIN/END để CubeMX sinh lại code không bị mất.
 - Hỏi người dùng trước khi tải hoặc cài bất cứ thứ gì.
 - Khi trả lời: viết tiếng Việt, nêu sai sót trước, gắn mức tin cậy [Chắc chắn] / [Có khả năng cao] /
