@@ -52,7 +52,9 @@
 #define STORAGE_QUEUE_DEPTH 4U       /* hàng đợi yêu cầu ghi flash */
 #define CAPTURE_FRAMES    8U         /* lệnh "cap": số khung 20 ms mẫu thô chụp liền nhau (2 KB RAM) */
 #define UI_OLED_RETRY_MS  5000U      /* OLED lỗi: thử gỡ kẹt và khởi tạo lại sau khoảng này */
-#define UI_BTN_DEBOUNCE_MS 150U      /* hai lần bấm cách nhau ít hơn thì bỏ lần sau */
+#define UI_BTN_DEBOUNCE_MS 20U       /* dội phím: thấy nhả sớm hơn khoảng này sau lúc đè thì đọc lại; thấy đè sớm hơn sau lúc nhả thì bỏ */
+#define UI_BTN_EDGE_MS    50U        /* cạnh xuống mới ở nút đang đè: sớm hơn khoảng này sau lúc đè là dội, muộn hơn là đã nhả
+                                        rồi đè lại (phải dài hơn 1 lần vẽ + gửi OLED ≈ 25 ms) */
 #define UI_BTN_HOLD_START_MS 1000U   /* giữ từ mốc này thì không còn là bấm nhanh, bắt đầu đếm ngược */
 #define UI_BTN_HOLD_MS    5000U      /* giữ đủ khoảng này thì xóa (kWh hoặc tập học) */
 #define UI_BTN_POLL_MS    50U        /* nhịp T_UI khi đang có nút đè */

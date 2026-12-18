@@ -4,7 +4,8 @@
  *            3 bản ghi 214 B (đoạn 204 B của nilm_train_t 612 B, cùng seq) ở NV_NILM_ADDR + 0 / 214 / 428, và
  *            nhật ký kWh ở NV_KWH_ADDR: KWH_SLOTS ô × KWH_REC_LEN B (payload 54 B của svc_energy_pack), ghi tuần tự
  * Gọi từ   : app_main_init (load_calib qua svc_calib_init, load_nilm qua svc_nilm_init, load_kwh qua svc_energy_init,
- *            trước RTOS); T_Comm (request_save_calib, request_save_nilm); T_NILM (request_save_kwh, qua svc_energy);
+ *            trước RTOS); T_Comm (request_save_calib, request_save_nilm); T_UI (request_save_nilm: xong LẤY MẪU, giữ 2
+ *            nút xóa tập học); T_NILM (request_save_kwh, qua svc_energy);
  *            T_Measure (request_urgent_kwh, khi mất điện); T_Storage (svc_storage_task)
  * Dùng chung: q_storage (app_main tạo); s_seq, s_next_slot, s_stats.kwh_* chỉ T_Storage ghi sau khi RTOS chạy;
  *            s_stats đọc không khóa (từng trường ≤ 32 bit); bộ đệm 214 B dùng chung cho đọc/ghi tập học và kWh (trước
