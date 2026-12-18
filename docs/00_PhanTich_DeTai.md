@@ -189,11 +189,11 @@ Cập nhật 14/12/2026 theo dữ liệu thật: thêm điều kiện h3 vì s�
 | Trạng thái | Nút Chọn | Nút Học | Ghi chú |
 |---|---|---|---|
 | TỔNG (V, I, P, kWh, tiền) | Nhấn ngắn: sang trang THIẾT BỊ | Nhấn ngắn: vào HỌC | |
-| THIẾT BỊ (danh sách) | Nhấn ngắn: thiết bị kế. Nhấn giữ: về TỔNG | Nhấn ngắn: vào HỌC | |
+| THIẾT BỊ (danh sách) | Nhấn ngắn: thiết bị kế. ~~Nhấn giữ: về TỔNG~~ (v1.2: giữ Chọn 5 s là xóa kWh) | Nhấn ngắn: vào HỌC | |
 | HỌC: chờ sự kiện | | Nhấn giữ: hủy | Bật thiết bị, chờ hiện ΔP và ΔQ |
-| HỌC: chọn tên | Nhấn ngắn: tên kế. Nhấn giữ: lưu | Nhấn giữ: hủy | Có ~12 tên sẵn: Ấm đun, Quạt, Đèn, Sạc laptop, Nồi cơm, … |
+| HỌC: chọn tên | Nhấn ngắn: tên kế. Nhấn giữ: lưu | Nhấn giữ: hủy | Thiết kế đầu: ~12 tên sẵn. v1.2: 10 tên sẵn (`quat`, `sac_laptop`, `am_dun`, …) và `tb<n>` |
 
-Thao tác nút đã làm ở firmware v1.2 (15/12/2026; thay các dòng HỌC ở bảng trên, bảng trên là thiết kế ban đầu):
+Thao tác nút đã làm ở firmware v1.2 (15/12/2026; bảng dưới thay cả bảng trên, bảng trên chỉ còn là thiết kế ban đầu):
 
 | Thao tác | Kết quả |
 |---|---|
@@ -214,7 +214,7 @@ vẫn học thêm được. Đường nạp từ PC (`nilm add`, `nilm_eval.py u
 | T_Comm | Trung bình | Byte UART đến, có khung luồng, hoặc 20 ms | 896 B | Dòng lệnh (svc_cli), khung nhị phân MEAS/CAPTURE/REPLAY với PC qua USART1 |
 | T_Pzem | Dưới trung bình | 1 s (chỉ hỏi PZEM khi bật bằng lệnh `pzem on`: PA dự phòng hoặc hiệu chuẩn) | 512 B | Ghi `MeasFrame` (src = PZEM) mới nhất |
 | T_NILM | Trung bình | Nhận từ qMeas (20 ms), báo sống mỗi 100 ms | 768 B | Gom 5 khung thành mẫu 10 Hz, phát hiện sự kiện, phân lớp kNN, cập nhật bảng thiết bị đang chạy (sau mutex NILM); vòng sự kiện trong svc_nilm thay cho qEvent |
-| T_UI | Thấp | 200 ms + cờ sự kiện của nút | 768 B | Đọc `MeasFrame` và bộ đếm; đọc bảng thiết bị và sự kiện gần nhất qua `svc_nilm_view()` |
+| T_UI | Thấp | 200 ms + cờ sự kiện của nút; 50 ms khi có nút đè | 768 B | Đọc `MeasFrame` và bộ đếm; đọc bảng thiết bị và sự kiện gần nhất qua `svc_nilm_view()`. Từ v1.2: học bằng nút (`svc_nilm_learn`), giữ nút để xóa kWh (`svc_energy_reset_month`) hoặc xóa tập học (`svc_nilm_clear`), xin T_Storage lưu tập học (`svc_storage_request_save_nilm`) |
 | T_Storage | Thấp | Yêu cầu ghi (hàng đợi); v2 thêm 10 phút hoặc cờ mất điện | 512 B | Ghi flash (hiệu chuẩn ở 2 trang A/B ghi luân phiên) |
 
 Cập nhật 12/12/2026 (firmware v1, xem `docs/superpowers/specs/2026-12-12-firmware-rules-design.md`): thêm T_Comm
@@ -523,10 +523,12 @@ Mô hình tham chiếu chạy được là `python/nilm_ref.py` (chỉ số nguy
      - `python/nilm_eval.py upload` nạp tập học vào mạch và so CRC;
      - `board` ghi phiên thử, mạch và Python chạy song song;
      - `score` chấm theo kịch bản.
-   - Dung lượng: flash 55.872 / 61.440 B, RAM 18.896 / 19.456 B. Giới hạn C4 đã nâng ngày 14/12/2026; Debug dịch
-     bằng `-Os -g3`.
+   - Dung lượng lúc port xong (14/12/2026): flash 55.872 / 61.440 B, RAM 18.896 / 19.456 B. Giới hạn C4 đã nâng
+     ngày 14/12/2026; Debug dịch bằng `-Os -g3`. Hiện tại (v1.2 sau đợt sửa rà cuối, 16/12/2026): flash 61.244 B,
+     RAM 19.120 B.
    - Học bằng nút và xóa bằng nút: đã làm 15/12/2026 (v1.2), xem B3.2 và `docs/superpowers/specs/2026-12-15-hoc-bang-nut-design.md`.
-   - Chưa làm: mục 7–8 (kWh, tiền điện theo thiết bị) ở bản C này (kWh đã có từ v1.1). Chưa thử trên mạch thật (Mốc 2).
+   - Mục 7–8 (kWh, tiền điện theo thiết bị): không nằm trong bản port C này, đã làm riêng ở v1.1 (15/12/2026).
+     Phiên thử Mốc 2 trên mạch thật chưa làm.
 
 ---
 

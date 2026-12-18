@@ -245,6 +245,9 @@ Các kênh:
 - Ảnh chụp thiết bị đang chạy → T_UI qua `svc_nilm_view()`.
 - Hằng số hiệu chuẩn: chép trong vùng tới hạn qua `svc_calib_get()`.
 - Hàng đợi yêu cầu lưu → T_Storage. Ngoài hiệu chuẩn và tập học còn có:
+  - Người gửi: T_Comm (lệnh `cal save`, `nilm save`, `kwh save`), T_UI (`svc_storage_request_save_nilm` khi xong
+    LẤY MẪU có mẫu mới, hoặc sau khi giữ 2 nút xóa tập học; từ v1.2), T_NILM (`REQ_KWH` qua `svc_energy`), T_Measure
+    (`REQ_KWH_URGENT`).
   - `REQ_KWH`: ghi bắt buộc, luôn ghi (sang kỳ, gắn lại tập học, lệnh `kwh save`, `kwh reset`). Bị hoãn hoặc hỏng thì
     T_Storage thử lại mỗi vòng (≤ 500 ms) tới khi xong.
   - `REQ_KWH_URGENT`: ghi khẩn khi `dsp_vloss` báo mất sóng áp, do `svc_meas` gửi. Ghi vào ô trắng của trang 63, không

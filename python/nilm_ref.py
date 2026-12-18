@@ -180,7 +180,8 @@ def features(e: Event) -> tuple[int, int, int]:
 def train_learn_add(train: list[tuple[tuple[int, int, int], str]], name: str, x: tuple[int, int, int]) -> str | None:
     """Thêm 1 mẫu vào tập học (sửa tại chỗ) theo giới hạn 6 lớp × 10 mẫu: giống nilm_train_learn_add của bản C.
     Trả None nếu thành công; "PARAM" (tên sai), "RANGE" (đặc trưng ngoài 0…FEAT_MAX), "FULL" (đủ lớp hoặc đủ mẫu).
-    PARAM, RANGE và FULL ở bước 3 không đổi tập; FULL ở bước 6 vẫn giữ các bước cắt 4–5."""
+    PARAM, RANGE và FULL ở bước 3 không đổi tập. FULL ở bước 6 (đủ TRAIN_MAX mẫu) chỉ xảy ra khi bước 4–5 không cắt gì
+    (cắt dù 1 mẫu thì còn ≤ 63), nên khi đó tập cũng không đổi."""
     if not (1 <= len(name) < NAME_LEN and all(c in "abcdefghijklmnopqrstuvwxyz0123456789_" for c in name)):
         return "PARAM"
     if any(not 0 <= v <= FEAT_MAX for v in x):
