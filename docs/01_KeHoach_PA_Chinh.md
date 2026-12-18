@@ -101,6 +101,12 @@ Ghi chú:
 
 ## 6. Mốc và tiêu chí go/no-go
 
+**Trạng thái thực tế (18/12/2026):**
+- Mốc 1: đã qua, tiếp tục PA chính (mạch tự làm). Mạch đã lắp và chạy với 220 V; hiệu chuẩn với PZEM ngày 14/12.
+  Chưa có biên bản số liệu Mốc 1: ghi ở chương Kết quả của báo cáo. Kiểm thêm: kWh lệch −0,7 % so với PZEM (FR5, 16/12).
+- Mốc 2: nhận dạng đã chạy trên MCU (firmware v1.1, v1.2), nhưng phiên thử chính thức 5 thiết bị (≥ 80 %) chưa làm
+  (kế hoạch `docs/superpowers/plans/2026-12-14-nilm-c.md`, Task 11 bước 3–4).
+
 ### Mốc 1 – 8/12: đo đúng
 
 | Kết quả | Điều kiện | Hành động |
