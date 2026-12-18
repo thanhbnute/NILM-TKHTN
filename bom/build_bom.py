@@ -12,6 +12,8 @@ Lịch sử:
 - 6/12/2026: thêm ghi chú đo nút nhấn (SW1, SW2) và ghi chú bắt buộc lắp tản nhôm (HS1).
 - 10/12/2026: J1 đổi từ domino sang ổ cắm AC hình số 8 (C8) hàn PCB; J2 đổi sang jack PJ-307 hàn PCB (nhóm sửa
   schematic), bỏ đầu chuyển jack. Giá ổ C8 và PJ-307 chưa tra: để nền vàng, nhóm điền khi mua.
+- 18/12/2026: thêm sheet Gia1Board: giá vật tư 1 board khi sản xuất nhiều (lượng dùng thật quy về đơn vị bán,
+  có dây nguồn C7, không tính MOQ và vật tư tiêu hao).
 """
 import argparse
 import sys
@@ -220,6 +222,88 @@ TOOLS = [
 ]
 
 
+# Sheet Gia1Board: món không dùng trọn đơn vị bán. ký hiệu -> (đơn vị bán, lượng dùng/board, cách tính)
+BOARD_UNIT = {
+    "Đế U2": ("thanh 40 chân", 2,
+              "Cần 2 đoạn 20 chân. Hàng rào cái mất 1 chân ở chỗ cắt nên 1 thanh 40 chân chỉ lấy được 1 đoạn 20"),
+    "J5–J7": ("thanh 40 chân", "=11/40",
+              "J5 PZEM 4 + J6 UART 3 + J7 OLED 4 = 11 chân; hàng rào đực bẻ rời không mất chân"),
+    "PCB": ("tấm 15 × 20 cm", 0.5, "Mạch 145 × 98 mm: 1 tấm cắt được 2 mạch"),
+}
+# Món ở sheet DungCu nhưng thiết bị nào cũng cần: (đầu tên hàng trong TOOLS, đơn vị, cách tính)
+BOARD_FROM_TOOLS = [
+    ("Dây Cáp Nguồn AC 5A", "sợi", "Mỗi thiết bị cần 1 sợi để cắm điện vào J1 (ổ C8)"),
+]
+BOARD_HEAD = ["STT", "Ký hiệu", "Tên hàng", "Đơn vị bán", "Đơn giá theo đơn vị bán (đ)", "Lượng dùng/board",
+              "Giá/board (đ)", "Cách tính"]
+BOARD_WIDTH = [5, 12, 44, 14, 14, 11, 13, 62]
+
+
+def sheet_board(wb, m_first, m_tot, t_first):
+    """Giá vật tư 1 board khi sản xuất nhiều. Trả về (sheet, dòng tổng)."""
+    ws = wb.create_sheet("Gia1Board")
+    setup(ws, BOARD_WIDTH)
+    ws["A1"] = "Giá vật tư 1 board khi sản xuất nhiều"
+    ws["A1"].font = F_TITLE
+    ws["A2"] = (f"Lượng dùng thật trên 1 board, quy về đơn vị bán của cửa hàng. Không tính số lượng mua tối thiểu "
+                f"(MOQ) dư ra, vật tư tiêu hao (thiếc, FeCl3, giấy ủi) và dụng cụ. Đơn giá lẻ Thegioiic tra ngày "
+                f"{DATE}, lấy từ sheet PA_Chinh và DungCu; chưa tính giá sỉ.")
+    ws["A2"].font = F_BASE
+    header_row(ws, 4, BOARD_HEAD)
+    rows = []  # (ký hiệu, tên, đơn vị, công thức giá, lượng, cách tính, ước đoán?)
+    for i, it in enumerate(MAIN):
+        ref, name, qty, est = it[0], it[1], it[4], it[14]
+        if qty == 0:
+            continue
+        r_src = m_first + i
+        unit, use, how = BOARD_UNIT.get(ref, ("cái", f"=PA_Chinh!F{r_src}", "SL/bộ ở sheet PA_Chinh"))
+        rows.append((ref, name, unit, f"=PA_Chinh!I{r_src}", use, how, est))
+    for prefix, unit, how in BOARD_FROM_TOOLS:
+        i = next(k for k, t in enumerate(TOOLS) if t[1].startswith(prefix))
+        rows.append((TOOLS[i][0], TOOLS[i][1], unit, f"=DungCu!I{t_first + i}", 1, how, TOOLS[i][14]))
+    r = 5
+    for n, (ref, name, unit, price, use, how, est) in enumerate(rows, 1):
+        vals = [n, ref, name, unit, price, use, f"=E{r}*F{r}", how]
+        for c, v in enumerate(vals, 1):
+            cell = ws.cell(row=r, column=c, value=v)
+            cell.font = F_BASE
+            cell.border = BORDER
+            cell.alignment = WRAP
+        ws.cell(row=r, column=5).font = F_XSHEET
+        ws.cell(row=r, column=5).number_format = NUM
+        use_cell = ws.cell(row=r, column=6)
+        use_cell.number_format = "General"
+        use_cell.font = F_XSHEET if isinstance(use, str) and "!" in use else F_INPUT
+        ws.cell(row=r, column=7).number_format = NUM
+        if est:
+            ws.cell(row=r, column=5).fill = FILL_EST
+        r += 1
+    first, last = 5, r - 1
+    tot = r
+    ws.cell(row=tot, column=3, value="TỔNG GIÁ VẬT TƯ 1 BOARD").font = F_BOLD
+    t = ws.cell(row=tot, column=7, value=f"=SUM(G{first}:G{last})")
+    t.font = F_BOLD
+    t.number_format = NUM
+    for c in range(1, 9):
+        ws.cell(row=tot, column=c).fill = FILL_TOTAL
+        ws.cell(row=tot, column=c).border = BORDER
+    extra = [
+        ("Chi phí/bộ ở sheet PA_Chinh (dùng trọn đơn vị bán, chưa có dây C7)", f"=PA_Chinh!K{m_tot}"),
+        ("Chênh lệch so với PA_Chinh", f"=G{tot}-G{tot + 2}"),
+        ("Đánh giá NFR8 (≤ 700.000 đ)", f'=IF(G{tot}<=700000,"Đạt","Vượt")'),
+    ]
+    for k, (label, formula) in enumerate(extra, 2):
+        ws.cell(row=tot + k, column=3, value=label).font = F_BASE
+        c = ws.cell(row=tot + k, column=7, value=formula)
+        c.number_format = NUM
+        c.font = F_XSHEET if "!" in formula else F_BASE
+    ws.cell(row=tot + 6, column=3, value=(
+        "Chữ xanh dương: số nhập tay (lượng dùng của món không dùng trọn đơn vị bán). Chữ xanh lá: lấy từ sheet khác. "
+        "Ô nền vàng: giá ước tính [Ước đoán].")).font = F_BASE
+    ws.freeze_panes = "D5"
+    return ws, tot
+
+
 def setup(ws, widths):
     for i, w in enumerate(widths, 1):
         ws.column_dimensions[get_column_letter(i)].width = w
@@ -348,6 +432,8 @@ def main():
     l2.number_format = NUM
     l2_row = r
 
+    ws_board, b_tot = sheet_board(wb, m_first, m_tot, t_first)
+
     # Tổng hợp.
     ws = wb.create_sheet("TongHop")
     setup(ws, [4, 52, 18, 50])
@@ -368,6 +454,8 @@ def main():
         ("Giới hạn NFR8", 700000, "Từ docs/00, bảng NFR"),
         ("Đánh giá NFR8", '=IF(C11<=C12,"Đạt","Vượt")', ""),
         ("Chi phí vật tư 1 bộ ở mức 2 (chỉ PZEM)", f"=PA_DuPhong!K{l2_row}", "Tham khảo"),
+        ("Giá vật tư 1 board khi sản xuất nhiều", f"=Gia1Board!G{b_tot}",
+         "Sheet Gia1Board: lượng dùng thật, có dây C7, không tính MOQ và vật tư tiêu hao"),
     ]
     for i, (label, formula, note) in enumerate(rows, 3):
         if label is None:
@@ -398,6 +486,8 @@ def main():
         ("Sheet PA_DuPhong: PZEM-004T (mua ngay) và phần linh kiện bỏ được nếu chỉ dùng PZEM.", F_BASE),
         ("Sheet DungCu: dụng cụ, vật tư phát triển – mua 1 lần, không tính vào chi phí/bộ.", F_BASE),
         ("Sheet TongHop: tổng đơn hàng, phần mua ở Thegioiic, đánh giá NFR8.", F_BASE),
+        ("Sheet Gia1Board: giá vật tư 1 board khi sản xuất nhiều – lượng dùng thật (ví dụ 11/40 thanh hàng rào, "
+         "1/2 tấm đồng), có dây nguồn C7, không tính MOQ và vật tư tiêu hao.", F_BASE),
         ("", F_BASE),
         ("Lưu ý trước khi ủi mạch: đo biến áp (vị trí chân, cuộn nào là sơ cấp), đế cầu chì và đế pin CR2032 "
          "(khoảng cách chân), nút nhấn (2 chân cách 6,5 mm phải thông nhau), ổ C8 J1 (mặt bích → chân), "
@@ -409,7 +499,8 @@ def main():
         c.font = font
         c.alignment = Alignment(wrap_text=True, vertical="top")
 
-    wb.move_sheet("TongHop", offset=-3)
+    wb.move_sheet("TongHop", offset=-4)
+    wb.move_sheet("Gia1Board", offset=-2)
     wb.save(out)
     print(f"Đã ghi {out}")
     print(f"PA_Chinh: dòng {m_first}-{m_last}, tổng ở dòng {m_tot}; PA_DuPhong tổng {p_tot}, mức 2 ở dòng {l2_row};"
