@@ -1,0 +1,48 @@
+<section id="thuat-toan" lang="vi">
+  <div class="hdr">
+    <img class="logo" src="/_blob/3fce491ca9f95786ef9d19c4be90c55f" alt="Logo HCM-UTE">
+    <div class="hdr-t">
+      <p class="eyebrow">03 · THUẬT TOÁN</p>
+      <h2 class="title">Thuật toán NILM: sự kiện → kNN → điện năng</h2>
+    </div>
+  </div>
+  <div style="display:flex; align-items:stretch">
+    <div class="card" style="flex:1; padding:22px">
+      <p class="h4"><span style="color:#0070B8">1.</span> Gom mẫu</p>
+      <p class="sm">5 khung 20 ms → 1 mẫu (P, Q, h3) ở 10 Hz</p>
+    </div>
+    <x-connector class="arrow"></x-connector>
+    <div class="card" style="flex:1; padding:22px">
+      <p class="h4"><span style="color:#0070B8">2.</span> Phát hiện sự kiện</p>
+      <p class="sm">So trung vị 1 s trước và sau đoạn quá độ; nhận khi |ΔP| ≥ 20 W hoặc |Δh3| ≥ 25 mA</p>
+    </div>
+    <x-connector class="arrow"></x-connector>
+    <div class="card" style="flex:1; padding:22px">
+      <p class="h4"><span style="color:#0070B8">3.</span> Đặc trưng</p>
+      <p class="sm">(|ΔP|, |ΔQ|, |Δh3|) chuẩn hóa z-score; học lúc bật, nhận được cả lúc tắt</p>
+    </div>
+    <x-connector class="arrow"></x-connector>
+    <div class="card" style="flex:1; padding:22px">
+      <p class="h4"><span style="color:#0070B8">4.</span> kNN, k = 3</p>
+      <p class="sm">Xa hơn 3 lần khoảng cách trung bình trong lớp → “không xác định”</p>
+    </div>
+    <x-connector class="arrow"></x-connector>
+    <div class="card" style="flex:1; padding:22px">
+      <p class="h4"><span style="color:#0070B8">5.</span> Chia điện năng</p>
+      <p class="sm">Ghép bật–tắt; cộng kWh từng thiết bị; phần chưa nhận ra vào “Khác”</p>
+    </div>
+  </div>
+  <div class="row">
+    <div class="panel" style="flex:1">
+      <p class="h4">Học bằng nút, không cần máy tính (FR4)</p>
+      <p class="sm">Bấm Học → chọn 1 trong 10 tên có sẵn (quat, sac_laptop, am_dun…) hoặc tb&lt;n&gt; → bật thiết bị; mỗi lần bấm Học thêm 1 mẫu, bấm Chọn để lưu. Tối đa 6 thiết bị, mỗi thiết bị giữ 10 mẫu mới nhất.</p>
+    </div>
+    <div class="panel" style="flex:1">
+      <p class="h4">Python trước, C sau</p>
+      <p class="sm">Thuật toán viết và chỉnh bằng Python trên dữ liệu thật; bản C trên STM32 khớp từng bit với vector kiểm tra do Python sinh ra; 119 phép thử trên máy tính đều đạt.</p>
+    </div>
+  </div>
+  <p class="ft">Nhóm 3 · Thiết bị NILM · Thiết kế hệ thống nhúng</p>
+  <p class="pg">8</p>
+  <aside>Khoảng 50 giây, TV3 trình bày. Mỗi 5 khung đo được gộp thành 1 mẫu ở 10 Hz. Bộ phát hiện so trung vị của đoạn ổn định trước và sau, không so 2 mẫu kề nhau, nên bỏ qua được dòng khởi động và nhiễu ngắn. Sự kiện được nhận khi công suất đổi từ 20 W, hoặc dòng hài bậc 3 đổi từ 25 mA; điều kiện hài được thêm cho sạc laptop vì ΔP của nó nhỏ nhưng hài bậc 3 luôn lớn. Vector đặc trưng gồm ΔP, ΔQ, Δh3 được chuẩn hóa rồi phân lớp bằng kNN với k = 3; nếu quá xa mọi lớp thì báo không xác định và cộng vào phần Khác. Nguồn xung như sạc laptop được nhận ra khi |ΔP| ≤ 1,6 W cho mỗi mA của |Δh3|. Người dùng học thiết bị mới bằng 2 nút ngay trên máy. Thuật toán viết bằng Python trước rồi mới chuyển sang C, bản C khớp từng bit.</aside>
+</section>
