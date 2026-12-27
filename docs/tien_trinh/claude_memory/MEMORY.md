@@ -1,0 +1,10 @@
+- [NILM project context](project-nilm-context.md) — đồ án NILM STM32, hạn 22/12/2026, ràng buộc thầy, 2 phương án, nơi lưu
+- [NILM working rules](nilm-working-rules.md) — tiếng Việt, sai sót trước, mức tin cậy, trao đổi tới khi nói "làm", hỏi trước khi tải
+- [NILM references](nilm-references.md) — đường dẫn đặc tả, bài giảng, Claude Docs v1/v2, KiCad và công cụ trên máy
+- [NILM firmware authorship](nilm-firmware-authorship.md) — Claude viết phần lớn firmware; nhóm cần quy tắc chung để hiểu từng phần, bàn giao (12/12)
+- [NILM firmware v1 progress](nilm-firmware-v1-progress.md) — v1 chạy trên mạch 220 V; 14/12 đã nạp bù pha k Q14 + cal 288215/8866/27264; Q sai theo tần số lưới (chưa sửa firmware); Ruling ở docs/superpowers/plans/…-ledger.md
+- [Check install dirs before claiming missing](check-install-dirs-before-claiming-missing.md) — tìm msys64/CubeIDE/PlatformIO trước khi báo thiếu công cụ
+- [NILM kWh v1.1 + v1.2 nút progress](nilm-kwh-progress.md) — v1.1, v1.2 xong (17361d7); BOM Gia1Board 5af60aa, repo công khai; 24/12 báo cáo rút gọn tai_len_drive/BaoCao_NILM_20trang.docx, thêm Kế hoạch + Gantt, 40 trang (script docs/bao_cao/ban_20trang)
+- [NILM tariff decision](nilm-tariff-decision.md) — giá 5 bậc từ 1/11/2026 + VAT 8 % đã chốt 15/12; CR2032 đã lắp, LSE 32,768 kHz đã chạy (rtc=RUN 15/12)
+- [NILM algorithm progress](nilm-algorithm-progress.md) — port C nilm-c xong, đã nạp mạch + push (14/12); còn phiên thử Mốc 2 theo kich_ban_moc2.txt; 2 nhãn suy, sửa Q ở DSP, ≥ 20 W còn chờ
+- [NILM flowchart style](nilm-flowchart-style.md) — lưu đồ báo cáo: không vòng tròn nối U/G, tách chương trình con, đúng logic hơn chiều cao; ghép a/b/c thành 1 ảnh để giữ số hình

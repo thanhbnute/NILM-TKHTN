@@ -1,0 +1,27 @@
+Dựng lại báo cáo rút gọn BaoCao_NILM_20trang.docx (24/12/2026)
+
+Đầu vào: ../tai_len_drive/BaoCao_NILM.docx (bản 18/12 14:13). Thân bài mới (Chương 1–3, Kết luận) viết trong
+dung_bao_cao.py; bìa, lời cảm ơn, tài liệu tham khảo và phụ lục giữ nguyên từ bản này.
+Phần KẾ HOẠCH VÀ PHÂN CÔNG CÔNG VIỆC (trước mục lục, số trang La Mã) lấy dữ liệu từ ke_hoach.py: sửa ngày, người
+làm, việc trước ở đó rồi chạy lại cả Bảng KH.3 lẫn Hình KH.1 (Gantt). Tên thành viên ở Bảng KH.1 sửa trong
+dung_bao_cao.py (tìm "[điền tên]"). Giới hạn: tối đa 40 trang (word_bm.ps1 in ra pages=).
+
+Chạy trong thư mục ban_20trang (Windows, cần Word để lấy số trang):
+1. Giải nén ../tai_len_drive/BaoCao_NILM.docx vào goc/ (chỉ đọc, không sửa).
+2. py -3.11 -I ve_luu_do_gon.py hinh            (vẽ lại 5 lưu đồ Hình 3.8–3.12 nếu có sửa)
+   py -3.11 -I ke_hoach.py                      (kiểm tra việc trước/sau và ghi chú trễ hạn khớp nhau)
+   py -3.11 -I ve_gantt.py hinh                 (vẽ lại Hình KH.1 sau khi sửa ke_hoach.py)
+   py -3.11 -I cat_so_do.py so_do/p01.png hinh  (cắt lại sơ đồ từng khối Hình 3.2–3.5, Hình 3.6, Hình B.1
+                                                 khi sơ đồ KiCad đổi; cách tạo so_do/p01.png ghi trong script)
+3. Lần 1, chưa có số trang:
+   py -3.11 -I dung_bao_cao.py goc x hinh
+   py -3.11 -I dong_goi2.py ../tai_len_drive/BaoCao_NILM.docx x lan1.docx
+   powershell -File word_bm.ps1 -src <đường dẫn tuyệt đối>\lan1.docx -pdf <đường dẫn tuyệt đối>\lan1.pdf -out so_trang.txt
+4. Lần 2, điền số trang vào mục lục, danh mục hình và danh mục bảng:
+   py -3.11 -I dung_bao_cao.py goc x hinh so_trang.txt
+   py -3.11 -I dong_goi2.py ../tai_len_drive/BaoCao_NILM.docx x BaoCao_NILM_20trang.docx
+5. Chạy lại word_bm.ps1 trên file vừa tạo, ra so_trang2.txt. Hai tệp so_trang.txt và so_trang2.txt phải giống nhau;
+   nếu khác (nội dung đã dời trang) thì làm lại bước 4 với so_trang2.txt.
+
+Nếu sửa trên Google Docs rồi tải về: chạy py -3.11 -I ../sua_cong_thuc.py <vào.docx> <ra.docx> trước khi in
+(Google Docs làm mất phần thân của dấu tổng/tích phân), rồi cập nhật mục lục trong Word.

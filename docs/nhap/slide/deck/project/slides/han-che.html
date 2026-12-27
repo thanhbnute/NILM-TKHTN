@@ -1,0 +1,40 @@
+<section id="han-che" lang="vi">
+  <div class="hdr">
+    <img class="logo" src="/_blob/3fce491ca9f95786ef9d19c4be90c55f" alt="Logo HCM-UTE">
+    <div class="hdr-t">
+      <p class="eyebrow">04 · HẠN CHẾ</p>
+      <h2 class="title">Hạn chế và hướng phát triển</h2>
+    </div>
+  </div>
+  <div class="row" style="flex:1">
+    <div class="panel" style="flex:1">
+      <div style="display:flex; align-items:center; gap:16px">
+        <x-icon name="Warning" class="ico"></x-icon>
+        <h3 class="h3">Hạn chế</h3>
+      </div>
+      <ul class="bul">
+        <li>Sạc laptop làm công suất dao động: ~1.180 sự kiện giả trong 8 giờ, “Khác” chiếm 81 % điện năng (tổng kWh vẫn đúng)</li>
+        <li>128/128 đo trên chính dữ liệu đã dùng để chỉnh ngưỡng; phiên thử 5 thiết bị (Mốc 2) chưa làm</li>
+        <li>Không tách được thiết bị bật cùng lúc; thiết bị dưới ~20 W không phát hiện được</li>
+        <li>Tiền điện là ước tính; chỉ đối chiếu với PZEM, chưa có oscilloscope</li>
+        <li>Flash chỉ còn khoảng 200 B (61.244/61.440 B)</li>
+      </ul>
+    </div>
+    <div class="panel" style="flex:1">
+      <div style="display:flex; align-items:center; gap:16px">
+        <x-icon name="Wrench" class="ico"></x-icon>
+        <h3 class="h3">Hướng phát triển</h3>
+      </div>
+      <ul class="bul">
+        <li>Giảm sự kiện giả của nguồn xung (sạc laptop) để đạt NFR4</li>
+        <li>Chạy phiên thử 5 thiết bị (Mốc 2), thử nhiều thiết bị chạy chồng nhau</li>
+        <li>Thêm đặc trưng quá độ (dòng khởi động), hài bậc 5; máy trạng thái cho thiết bị nhiều chế độ</li>
+        <li>Chuyển sang STM32F103CB (128 KB flash, cùng chân)</li>
+        <li>Kết nối không dây để xem lịch sử tiêu thụ trên điện thoại</li>
+      </ul>
+    </div>
+  </div>
+  <p class="ft">Nhóm 3 · Thiết bị NILM · Thiết kế hệ thống nhúng</p>
+  <p class="pg">12</p>
+  <aside>Khoảng 35 giây. Hạn chế lớn nhất là sạc laptop: công suất của nó dao động nên mạch ghi khoảng 1.180 sự kiện trong 8 giờ và phần Khác chiếm 81 % điện năng, dù tổng điện năng và tiền điện vẫn đúng. Độ đúng 128/128 còn lạc quan, phiên thử 5 thiết bị chưa làm. Mạch chưa tách được thiết bị bật cùng lúc và thiết bị dưới khoảng 20 W. Hướng phát triển: xử lý nguồn xung, thêm đặc trưng quá độ và hài bậc 5, chuyển sang STM32F103CB nhiều flash hơn (cùng chân, chỉ thay chip), và thêm kết nối không dây.</aside>
+</section>
