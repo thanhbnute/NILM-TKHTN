@@ -2971,7 +2971,7 @@
 				(xyz 0 0 -90)
 			)
 		)
-		(model "${KICAD10_3DMODEL_DIR}/YAAJ_BluePill.step"
+		(model "${KICAD10_3DMODEL_DIR}/STM32_Blue_pill/YAAJ_BluePill.step"
 			(offset
 				(xyz 0 0 9)
 			)
@@ -3692,6 +3692,17 @@
 		)
 		(embedded_fonts no)
 		(model "${KICAD10_3DMODEL_DIR}/BAT-SMD_CR2032_C9900016310.wrl"
+			(offset
+				(xyz 12 0 0)
+			)
+			(scale
+				(xyz 1 1 1)
+			)
+			(rotate
+				(xyz -0 -0 -0)
+			)
+		)
+		(model "${KICAD10_3DMODEL_DIR}/STM32_Blue_pill/BAT-SMD_CR2032_C9900016310.wrl"
 			(offset
 				(xyz 12 0 0)
 			)
