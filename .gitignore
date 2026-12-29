@@ -19,3 +19,12 @@ __pycache__/
 .claude/settings.local.json
 # KiCad 10 local history (repo git lồng)
 .history/
+# Gỡ khỏi git 29/12/2026: trên GitHub chỉ giữ firmware/, hardware/, bom/, python/.
+# Các thư mục dưới đây vẫn giữ trên laptop; bản cũ lấy lại được từ commit 167b6c6.
+/CLAUDE.md
+/.claude/
+/*.pdsprj
+/docs/
+/data/
+/sim/
+/giai_dap/
